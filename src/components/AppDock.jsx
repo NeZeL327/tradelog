@@ -17,6 +17,7 @@ import {
   Wallet,
   FileText,
   CalendarCheck,
+  Newspaper,
 } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import ThoughtOfDay from "@/components/ThoughtOfDay";
@@ -43,6 +44,7 @@ const ICONS = {
   Settings,
   FileText,
   CalendarCheck,
+  Newspaper,
 };
 
 function normalizePath(p) {

@@ -58,6 +58,7 @@ const CalculatorPopup = lazy(() => import('./pages/CalculatorPopup'));
 const Calculators = lazy(() => import('./pages/Calculators'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Day = lazy(() => import('./pages/Day'));
+const EconomicCalendar = lazy(() => import('./pages/EconomicCalendar'));
 const DayPlan = lazy(() => import('./pages/DayPlan'));
 const Journal = lazy(() => import('./pages/Journal'));
 const Reports = lazy(() => import('./pages/Reports'));
@@ -78,6 +79,7 @@ export const PAGES = {
     "Calculators": Calculators,
     "Dashboard": Dashboard,
     "Day": Day,
+    "EconomicCalendar": EconomicCalendar,
     "DayPlan": DayPlan,
     "Journal": Journal,
     "Reports": Reports,
