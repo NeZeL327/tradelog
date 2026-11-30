@@ -9,6 +9,7 @@ import CommandSearch, { CommandSearchHost } from "@/components/CommandSearch";
 import HeaderAccountSync from "@/components/HeaderAccountSync";
 import SessionClocks from "@/components/SessionClocks";
 import PnlViewToggle from "@/components/PnlViewToggle";
+import EconEventsButton from "@/components/EconEventsButton";
 import AppDock from "@/components/AppDock";
 import { applyTheme } from "@/lib/userSettings";
 import { useSubscription } from "@/hooks/use-subscription";
@@ -117,6 +118,7 @@ export default function Layout({ children }) {
             <CommandSearch variant="header" />
           </div>
           <PnlViewToggle className="ds-pill-group shrink-0" />
+          <EconEventsButton className="hidden md:inline-flex" />
           </div>
           <div className="flex min-w-0 items-center gap-2">
             <div className="topbar-account min-w-0">
