@@ -7,12 +7,16 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { pl } from "date-fns/locale";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, Lock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Lock, LockOpen, Trash2 } from "lucide-react";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/lib/AuthContext";
 import { getStrategies, getTrades, getTradingAccounts, updateUser } from "@/lib/localStorage";
-import { HEADER_ACCOUNT_STORAGE_KEY, getDayPlan, listDayPlans, saveDayPlan } from "@/lib/dayPlanStorage";
-import { createId, emptyDayPlan, normalizeDayPlan } from "@/lib/dayPlanModel";
+import { HEADER_ACCOUNT_STORAGE_KEY, deleteDayPlan, getDayPlan, listDayPlans, saveDayPlan } from "@/lib/dayPlanStorage";
+import { emptyDayPlan, normalizeDayPlan } from "@/lib/dayPlanModel";
 import { accountBaseBalance } from "@/lib/pnlDisplay";
+import { accountGuard } from "@/lib/propRules";
+import { editEntry, editNote, makeEntry, makeNote, removeFrom } from "@/lib/dayNotes";
+import { getTradeTimeSource } from "@/lib/userSettings";
 import { isTradingAccountActive } from "@/lib/utils";
 import { createPageUrl } from "@/utils";
 import {
@@ -28,9 +32,11 @@ import {
   heatmap,
   isClosed,
   isImportDone,
+  normalizePrepRules,
   newsOfDay,
   nextStep,
   planMissing,
+  riskPercent,
   shiftDays,
   statsOf,
 } from "@/lib/dayFlow";
@@ -43,6 +49,7 @@ import StepReview from "@/components/dayv2/StepReview";
 import DayAside from "@/components/dayv2/DayAside";
 import DayJournal from "@/components/dayv2/DayJournal";
 import WorkMode from "@/components/dayv2/WorkMode";
+import DayPreview from "@/components/dayv2/DayPreview";
 import "@/components/dayv2/day.css";
 
 const SAVE_DELAY_MS = 800;
@@ -72,6 +79,10 @@ export default function Day() {
   const [saveState, setSaveState] = useState("idle");
   const [workOpen, setWorkOpen] = useState(false);
   const [newBadgeKey, setNewBadgeKey] = useState(null);
+  const [deleteIso, setDeleteIso] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [previewIso, setPreviewIso] = useState(null);
+  const closePreview = useCallback(() => setPreviewIso(null), []);
   const timerRef = useRef(null);
   const docRef = useRef(null);
   const ctxRef = useRef(null);
@@ -128,11 +139,19 @@ export default function Day() {
   const account = activeAccounts.find((a) => String(a.id) === String(accountId)) || null;
   const balance = accountBaseBalance(account);
   const pairs = Array.isArray(user?.bias_pairs) && user.bias_pairs.length ? user.bias_pairs : DEFAULT_BIAS_PAIRS;
+  // Własna lista zasad przygotowania (users/{uid}.prep_rules); nowe dni dostają jej kopię w prep_rules.
+  const prepTemplate = useMemo(() => normalizePrepRules(user?.prep_rules), [user?.prep_rules]);
 
   /* ---------------- wyliczenia dnia */
   const sessions = useMemo(() => sessionsForDate(date), [date]);
   const views = useMemo(() => dayTradesFor(trades, accountId, date), [trades, accountId, date]);
   const stats = useMemo(() => statsOf(views), [views]);
+  // Strażnik konta prop (tylko odczyt): zapas do limitów i straty po 1R do końca.
+  const guardOneR = balance > 0 ? (balance * riskPercent(doc)) / 100 : null;
+  const guard = useMemo(
+    () => (account ? accountGuard(account, trades, { dayKey: date, dayNet: stats.net, oneR: guardOneR, sourceZone: getTradeTimeSource() }) : null),
+    [account, trades, date, stats.net, guardOneR]
+  );
   const isToday = date === todayIso;
   const nowMin = isToday ? now.minutes : 0;
 
@@ -148,6 +167,20 @@ export default function Day() {
     [plans]
   );
 
+  // Nowy, pusty dzień: parametry (limit, ryzyko, stop) przejęte z ostatniego planu przed datą.
+  const freshPlan = useCallback(
+    (iso) => {
+      const base = emptyDayPlan({ accountId, date: iso, language: "pl" });
+      base.parameters = { ...base.parameters, max_risk_percent: 0.5 };
+      const prev = lastPlanBefore(iso);
+      if (prev?.parameters) base.parameters = { ...base.parameters, trade_limit: prev.parameters.trade_limit ?? 3, max_risk_percent: prev.parameters.max_risk_percent ?? 0.5 };
+      if (prev?.limits) base.limits = { daily_stop_percent: prev.limits.daily_stop_percent };
+      if (prepTemplate) base.prep_rules = prepTemplate;
+      return normalizeDayPlan(base, { accountId, date: iso, language: "pl" });
+    },
+    [accountId, lastPlanBefore, prepTemplate]
+  );
+
   useEffect(() => {
     let cancelled = false;
     if (!user?.id || !accountId) return undefined;
@@ -155,15 +188,7 @@ export default function Day() {
     getDayPlan(user.id, accountId, date)
       .then((existing) => {
         if (cancelled) return;
-        let base = existing;
-        if (!base) {
-          base = emptyDayPlan({ accountId, date, language: "pl" });
-          base.parameters = { ...base.parameters, max_risk_percent: 0.5 };
-          const prev = lastPlanBefore(date);
-          if (prev?.parameters) base.parameters = { ...base.parameters, trade_limit: prev.parameters.trade_limit ?? 3, max_risk_percent: prev.parameters.max_risk_percent ?? 0.5 };
-          if (prev?.limits) base.limits = { daily_stop_percent: prev.limits.daily_stop_percent };
-        }
-        const next = normalizeDayPlan(base, { accountId, date, language: "pl" });
+        const next = existing ? normalizeDayPlan(existing, { accountId, date, language: "pl" }) : freshPlan(date);
         docRef.current = next;
         setDoc(next);
         setDirty(false);
@@ -271,12 +296,49 @@ export default function Day() {
     document.querySelector(".dz")?.scrollIntoView({ block: "start", behavior: "smooth" });
   };
 
-  const addNote = (text) =>
-    patch((prev) => ({
-      ...prev,
-      session_notes: [{ id: createId(), text: String(text).slice(0, 500), tags: [], created_at: new Date().toISOString() }, ...(prev.session_notes || [])],
-    }));
-  const removeNote = (note) => patch((prev) => ({ ...prev, session_notes: (prev.session_notes || []).filter((n) => n !== note && (!note.id || n.id !== note.id)) }));
+  // Notatki z sesji: dodanie z godziną (teraz / ręcznie), edycja tekstu i godziny, usunięcie z „Cofnij”.
+  const addNote = (text, hhmm = "") => {
+    const note = makeNote(text, { dateIso: date, hhmm });
+    if (!note) return false;
+    patch((prev) => ({ ...prev, session_notes: [note, ...(prev.session_notes || [])] }));
+    return true;
+  };
+  const updateNote = (note, changes) =>
+    patch((prev) => ({ ...prev, session_notes: editNote(prev.session_notes, note, { ...changes, dateIso: date }) }));
+  const removeNote = (note) => {
+    patch((prev) => ({ ...prev, session_notes: removeFrom(prev.session_notes, note) }));
+    toast("Notatka usunięta.", {
+      action: { label: "Cofnij", onClick: () => patch((prev) => ({ ...prev, session_notes: [note, ...removeFrom(prev.session_notes, note)] })) },
+    });
+  };
+
+  // Wejścia w transakcje (live_entries w planie dnia) — nie zmieniają zapisanych transakcji.
+  const addEntry = (form) => {
+    const entry = makeEntry(form, { dateIso: date });
+    if (!entry) return;
+    patch((prev) => ({ ...prev, live_entries: [...(Array.isArray(prev.live_entries) ? prev.live_entries : []), entry] }));
+    toast.success(`Wejście ${entry.symbol} zapisane.`);
+  };
+  const updateEntry = (entry, changes) =>
+    patch((prev) => ({ ...prev, live_entries: editEntry(prev.live_entries, entry, changes, { dateIso: date }) }));
+  const removeEntry = (entry) => {
+    patch((prev) => ({ ...prev, live_entries: removeFrom(prev.live_entries, entry) }));
+    toast("Wejście usunięte.", {
+      action: { label: "Cofnij", onClick: () => patch((prev) => ({ ...prev, live_entries: [...removeFrom(prev.live_entries, entry), entry] })) },
+    });
+  };
+  const entryProps = {
+    entries: Array.isArray(doc?.live_entries) ? doc.live_entries : [],
+    dateIso: date,
+    pairs,
+    strategies,
+    riskPercent: riskPercent(doc),
+    guard,
+    balance,
+    onAdd: addEntry,
+    onUpdate: updateEntry,
+    onRemove: removeEntry,
+  };
 
   const closeDay = async () => {
     if (!doc) return;
@@ -296,6 +358,40 @@ export default function Day() {
       setTimeout(() => setNewBadgeKey(null), 2500);
     } else {
       toast.success("Dzień zamknięty i wliczony do serii.");
+    }
+  };
+
+  // Ponowne otwarcie zamkniętego dnia: wraca autozapis i edycja wszystkich kroków.
+  const reopenDay = () => {
+    patch((prev) => ({ ...prev, status: "active", closed_at: null }));
+    toast.success("Dzień otwarty ponownie. Zmiany zapisują się automatycznie.");
+  };
+
+  // Usunięcie dnia = usunięcie planu dnia (plan, notatki, wejścia, przegląd). Transakcje zostają w dzienniku.
+  const deleteDay = async (iso) => {
+    if (!user?.id || !accountId || !iso) return;
+    setDeleting(true);
+    if (iso === date) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    try {
+      await deleteDayPlan(user.id, accountId, iso);
+      queryClient.setQueryData(plansKey, (old) => (Array.isArray(old) ? old.filter((p) => p.date !== iso) : old));
+      queryClient.invalidateQueries({ queryKey: ["dayPlansHistory", user.id] });
+      if (iso === date) {
+        const next = freshPlan(iso);
+        docRef.current = next;
+        setDoc(next);
+        setDirty(false);
+        setSaveState("idle");
+      }
+      toast.success("Dzień usunięty. Transakcje zostały w dzienniku.");
+    } catch (err) {
+      toast.error(err?.message || "Nie udało się usunąć dnia.");
+    } finally {
+      setDeleting(false);
+      setDeleteIso(null);
     }
   };
 
@@ -326,6 +422,18 @@ export default function Day() {
     }
   };
 
+  // Zapis listy zasad: w ustawieniach konta (kolejne dni) i w bieżącym dniu (liczy się do jego dyscypliny).
+  const changePrepRules = async (list, { silent = false } = {}) => {
+    patch((p) => ({ ...p, prep_rules: list }));
+    patchUser?.({ prep_rules: list });
+    try {
+      await updateUser(user.id, { prep_rules: list });
+      if (!silent) toast.success("Zasady przygotowania zapisane.");
+    } catch {
+      toast.error("Nie udało się zapisać zasad w ustawieniach konta.");
+    }
+  };
+
   const changeDate = (iso) => {
     flush();
     setDate(iso);
@@ -346,6 +454,16 @@ export default function Day() {
   ];
   const stepDone = [!missing.length, phase > 1 || closed, importDone && views.every((v) => v.strategyId), closed];
   const liveScores = doc && !closed ? { [doc.date]: discipline.score } : {};
+  const savedDay = plans.some((p) => p.date === date);
+  // Podgląd dnia (tylko odczyt): plan z listy (dla bieżącego dnia aktualny dokument) + transakcje dnia.
+  const previewPlan = previewIso ? plansByDate.get(previewIso) || null : null;
+  const previewViews = previewIso ? (previewIso === date ? views : dayTradesFor(trades, accountId, previewIso)) : [];
+  const openDay = (iso) => {
+    setPreviewIso(null);
+    changeDate(iso);
+    setView("day");
+    document.querySelector(".dz")?.scrollIntoView({ block: "start" });
+  };
 
   return (
     <div className="dz">
@@ -378,6 +496,16 @@ export default function Day() {
               ) : null}
             </span>
           ) : null}
+          {view === "day" && savedDay ? (
+            <button type="button" className="pill iconpill eye" aria-label="Podgląd dnia" title="Podgląd dnia (tylko odczyt)" onClick={() => setPreviewIso(date)}>
+              <Eye className="ico" />
+            </button>
+          ) : null}
+          {view === "day" && savedDay ? (
+            <button type="button" className="pill iconpill" aria-label="Usuń ten dzień" title="Usuń ten dzień" onClick={() => setDeleteIso(date)}>
+              <Trash2 className="ico" />
+            </button>
+          ) : null}
           <span className="pill">
             <span className="dot" />
             <select value={accountId} onChange={(e) => chooseAccount(e.target.value)} aria-label="Konto">
@@ -406,11 +534,9 @@ export default function Day() {
           todayIso={todayIso}
           strategies={strategies}
           liveScores={liveScores}
-          onOpenDay={(iso) => {
-            changeDate(iso);
-            setView("day");
-            document.querySelector(".dz")?.scrollIntoView({ block: "start" });
-          }}
+          onDeleteDay={(iso) => setDeleteIso(iso)}
+          onPreviewDay={(iso) => setPreviewIso(iso)}
+          onOpenDay={openDay}
         />
       ) : loading || !doc ? (
         <div className="empty">Wczytuję dzień…</div>
@@ -455,6 +581,18 @@ export default function Day() {
 
           <div className="dz-grid">
             <div className="dz-col">
+              {closed && !dirty ? (
+                <div className="closedbar" role="status">
+                  <Lock className="ico" />
+                  <span>
+                    <b>Dzień zamknięty.</b> Możesz poprawiać wpisy i zapisać je przyciskiem albo otworzyć dzień ponownie.
+                  </span>
+                  <button type="button" className="btn sm" onClick={reopenDay}>
+                    <LockOpen className="ico" style={{ width: 14, height: 14 }} />
+                    Otwórz ponownie
+                  </button>
+                </div>
+              ) : null}
               {closed && dirty && phase !== 3 ? (
                 <div className="alert">
                   <span style={{ flex: 1 }}>
@@ -471,6 +609,7 @@ export default function Day() {
                   patch={patch}
                   pairs={pairs}
                   onPairsChange={changePairs}
+                  onPrepRulesChange={changePrepRules}
                   sessions={sessions}
                   nowMin={nowMin}
                   isToday={isToday}
@@ -491,7 +630,9 @@ export default function Day() {
                   session={currentOrNextSession(sessions, selectedIds, nowMin)}
                   checks={discipline.trade.list}
                   onAddNote={addNote}
+                  onEditNote={updateNote}
                   onRemoveNote={removeNote}
+                  entryProps={entryProps}
                   onGo={go}
                 />
               ) : phase === 2 ? (
@@ -556,8 +697,10 @@ export default function Day() {
               account={account}
               balance={balance}
               stats={stats}
+              guard={guard}
               sessions={sessions}
               pairs={pairs}
+              activeSessionId={(isToday ? currentOrNextSession(sessions, selectedIds, nowMin)?.id : null) || selectedIds[0] || null}
             />
           </div>
 
@@ -566,20 +709,61 @@ export default function Day() {
             onClose={() => setWorkOpen(false)}
             doc={doc}
             dateIso={date}
+            isToday={isToday}
             nowMin={now.minutes}
             sessions={sessionsForDate(todayIso)}
             news={news}
             stats={stats}
+            views={views}
+            promise={promise}
             limit={limit}
             stopMoney={stopMoney}
             discipline={discipline}
-            onAddNote={(text) => {
-              addNote(text);
-              toast.success("Notatka zapisana.");
+            onAddNote={(text, hhmm) => {
+              if (addNote(text, hhmm)) toast.success("Notatka zapisana.");
             }}
+            onEditNote={updateNote}
+            onRemoveNote={removeNote}
+            entryProps={entryProps}
           />
         </>
       )}
+
+      <DayPreview
+        open={!!previewIso && !!previewPlan}
+        onClose={closePreview}
+        plan={previewPlan}
+        views={previewViews}
+        dateIso={previewIso}
+        accountLabel={account ? `${account.name}${account.account_number ? ` · ${account.account_number}` : ""}` : ""}
+        strategies={strategies}
+        onEdit={openDay}
+      />
+
+      <AlertDialog open={!!deleteIso} onOpenChange={(open) => !open && !deleting && setDeleteIso(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Usunąć dzień {deleteIso ? format(dateOf(deleteIso), "d MMMM yyyy", { locale: pl }) : ""}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Usunięty zostanie plan dnia: bias, notatki, wejścia, przegląd i ocena dyscypliny. Tej operacji nie da się cofnąć.
+              Transakcje z tego dnia zostają w dzienniku.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Anuluj</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleting}
+              onClick={(e) => {
+                e.preventDefault();
+                deleteDay(deleteIso);
+              }}
+              className="bg-ds-neg text-white hover:bg-[color:color-mix(in_srgb,var(--ds-neg)_90%,transparent)]"
+            >
+              {deleting ? "Usuwam…" : "Usuń dzień"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

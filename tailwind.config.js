@@ -63,6 +63,7 @@ module.exports = {
   				text2: 'var(--ds-text2)',
   				text3: 'var(--ds-text3)',
   				accent: 'var(--ds-accent)',
+  				'accent-fg': 'var(--ds-accent-fg)',
   				pos: 'var(--ds-pos)',
   				neg: 'var(--ds-neg)',
   				warn: 'var(--ds-warn)',

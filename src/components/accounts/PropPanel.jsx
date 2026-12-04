@@ -3,7 +3,9 @@ import { format } from "date-fns";
 import { useLanguage } from "@/components/LanguageProvider";
 import { usePnlDisplay } from "@/hooks/use-pnl-display";
 import { CHART, chartSeriesProps } from "@/lib/chartTheme";
-import { computePropStatus, limitTone } from "@/lib/propRules";
+import { accountTrueNet, computePropStatus, groupTrueNet, limitTone, propLimitOverrides } from "@/lib/propRules";
+import { getTradeTimeSource } from "@/lib/userSettings";
+import { accountGroupId, groupMembers, isPropAccount } from "@/lib/propAccountFields";
 
 const TONE_COLOR = { ok: "var(--ds-pos)", warn: "var(--ds-warn)", danger: "var(--ds-neg)" };
 const pct = (ratio) => (ratio == null || !Number.isFinite(ratio) ? "—" : `${Math.round(ratio * 100)}%`);
@@ -33,11 +35,15 @@ function LimitBar({ label, value, detail, used, color, ariaLabel }) {
 }
 
 /** Panel limitów konta prop (szacunek z zapisanych transakcji). */
-export default function PropPanel({ account, trades }) {
+export default function PropPanel({ account, trades, accounts = [] }) {
   const { t } = useLanguage();
   const pnl = usePnlDisplay();
   const status = computePropStatus(account, trades);
-  if (!status.hasLimits) return null;
+  const showTrue = isPropAccount(account);
+  if (!status.hasLimits && !showTrue) return null;
+  const real = showTrue ? accountTrueNet(account, trades) : null;
+  const gid = showTrue ? accountGroupId(account, accounts) : "";
+  const group = gid && groupMembers(accounts, gid).length > 1 ? groupTrueNet(accounts, trades, gid) : null;
 
   const currency = account.currency || "";
   // Ta sama zasada USD/% co w reszcie aplikacji: % liczony od kapitału początkowego konta.
@@ -52,11 +58,45 @@ export default function PropPanel({ account, trades }) {
   };
   const dayLabel = (key) => (key ? key.split("-").reverse().join(".") : "");
 
-  const { daily, total, target, consistency } = status;
+  const { target, consistency } = status;
+  // Konta z nowymi polami (dzień firmy, saldo na start dnia, trailing/EOD): limity ze strażnika.
+  // computePropStatus zostaje bez zmian; bez nowych pól widok jest identyczny jak dotąd.
+  const overrides = propLimitOverrides(account, trades, status, { sourceZone: getTradeTimeSource() });
+  const daily = overrides.daily || status.daily;
+  const total = overrides.total || status.total;
   const dailyUsed = daily ? Math.max(daily.todayUsed, 0) : null;
+  const toneClass = (value) => (value > 0 ? "pos" : value < 0 ? "neg" : "");
 
   return (
     <section className="space-y-3 border-t border-ds-line pt-3" aria-label={t("propPanelTitle")}>
+      {real ? (
+        <div className="prop-true" aria-label={t("truePnlTrue")}>
+          <div className="min-w-0">
+            <p className="prop-label">{t("truePnlAccount")}</p>
+            <p className={`prop-true__val prop-mono ${toneClass(real.pnl)}`}>{money(real.pnl, true)}</p>
+          </div>
+          <div className="min-w-0" title={real.payouts > 0 ? `${t("truePnlPayouts")}: ${money(real.payouts)}` : undefined}>
+            <p className="prop-label">{t("truePnlCosts")}</p>
+            <p className="prop-true__val prop-mono">
+              {real.costs > 0 ? money(-real.costs) : money(0)}
+              {real.payouts > 0 ? <span className="text-ds-pos"> · +{money(real.payouts)}</span> : null}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="prop-label">{t("truePnlTrue")}</p>
+            <p className={`prop-true__val prop-mono ${toneClass(real.trueNet)}`}>{money(real.trueNet, true)}</p>
+          </div>
+          {group ? (
+            <div className="prop-true__group">
+              <span className="prop-label">{t("truePnlGroup")} · {group.count}</span>
+              <span className={`prop-true__val prop-mono ${group.mixed ? "" : toneClass(group.trueNet)}`}>
+                {group.mixed ? "—" : money(group.trueNet, true)}
+              </span>
+            </div>
+          ) : null}
+          {real.skipped > 0 ? <p className="prop-true__note">{t("truePnlSkipped").replace("{n}", String(real.skipped))}</p> : null}
+        </div>
+      ) : null}
       {daily ? (
         <LimitBar
           label={t("propDailyLimit")}

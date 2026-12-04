@@ -57,7 +57,7 @@ export default function DayHero({ dateLabel, isToday, nowMin, sessions, selected
           </button>
           <button type="button" className="btn sm" onClick={onWork}>
             <Smartphone className="ico" />
-            Tryb w pracy
+            Tryb w pracy / skupienia
           </button>
         </div>
       </div>

@@ -9,7 +9,7 @@ export const SESSION_WINDOWS = [
   {
     id: "asia",
     name: "Azja",
-    color: "#b48cff",
+    color: "#c99a9e",
     anchorZone: "Asia/Tokyo",
     from: "09:00",
     to: "17:00",
@@ -19,7 +19,7 @@ export const SESSION_WINDOWS = [
   {
     id: "london",
     name: "Londyn",
-    color: "#6b7cf5",
+    color: "#8fa8c4",
     anchorZone: "Europe/London",
     from: "08:00",
     to: "16:30",
@@ -28,7 +28,7 @@ export const SESSION_WINDOWS = [
   {
     id: "nyam",
     name: "NY AM",
-    color: "#4fc3d9",
+    color: "#6fbfa9",
     anchorZone: "America/New_York",
     from: "08:30",
     to: "11:00",
@@ -37,7 +37,7 @@ export const SESSION_WINDOWS = [
   {
     id: "nypm",
     name: "NY PM",
-    color: "#f0a35b",
+    color: "#d7a46f",
     anchorZone: "America/New_York",
     from: "13:30",
     to: "16:00",

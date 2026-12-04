@@ -178,9 +178,35 @@ export function curvePoints(views) {
 
 /* ------------------------------------------------------------------ zasady */
 
+export const PREP_RULES_MAX = 12;
+
+/**
+ * Własna lista zasad przygotowania: [{ key, title, hint }] — pusta/zła lista → null.
+ * Klucze domyślnych zasad zostają (htf_bias, …), nowe dostają "r_…", żeby odhaczenia się nie myliły.
+ */
+export function normalizePrepRules(list) {
+  if (!Array.isArray(list)) return null;
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    const key = String(item?.key || "").trim().slice(0, 40);
+    const title = String(item?.title || "").trim().slice(0, 80);
+    if (!key || !title || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ key, title, hint: String(item?.hint || "").trim().slice(0, 120) });
+    if (out.length >= PREP_RULES_MAX) break;
+  }
+  return out.length ? out : null;
+}
+
+/** Zasady przygotowania dnia: zapisane w dniu (prep_rules) albo domyślne. Stare dni liczą się jak dotąd. */
+export function prepRulesOf(doc) {
+  return normalizePrepRules(doc?.prep_rules) || PREP_RULES;
+}
+
 export function prepChecks(doc) {
   const state = doc?.rules_manual?.prep || {};
-  return PREP_RULES.map((rule) => ({ ...rule, ok: !!state[rule.key], auto: false }));
+  return prepRulesOf(doc).map((rule) => ({ ...rule, ok: !!state[rule.key], auto: false }));
 }
 
 /** Zasady "w trakcie handlu" — wszystkie sprawdzane automatycznie z danych. */

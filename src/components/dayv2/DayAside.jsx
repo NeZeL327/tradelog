@@ -2,11 +2,30 @@
 import { Flame } from "lucide-react";
 import { MOODS, effectiveTradeLimit, fmtMoney, isLimitLowered, moodLevel, riskPercent, dailyStopPercent, scoreHeadline } from "@/lib/dayFlow";
 import { selectedSessionIds, sessionsSummary } from "@/lib/daySessions";
+import { guardTone, lossWordKey } from "@/lib/propRules";
+import { sessionPlanOf } from "@/lib/sessionPlans";
+import { useLanguage } from "@/components/LanguageProvider";
 import { Medal, ScoreRing } from "./parts";
 
 const DAY_LABELS = ["Pn", "", "Śr", "", "Pt"];
 
-export default function DayAside({ doc, promise, discipline, heat, streak, avg30, badges, newBadgeKey, account, balance, stats, sessions, pairs }) {
+const GUARD_COLOR = { ok: "var(--mute)", warn: "#e3b341", stop: "#f2646a", noR: "var(--mute)" };
+
+/** Komunikat strażnika: ile strat po 1R zostało do końca bliższego limitu. */
+function guardMessage(guard, t) {
+  const tone = guardTone(guard);
+  if (tone === "none") return null;
+  const n = String(guard.lossesLeft ?? "");
+  const losses = t(lossWordKey(guard.lossesLeft));
+  const which = guard.nearest === "total" ? t("guardLimitTotal") : t("guardLimitDaily");
+  if (tone === "noR") return { tone, text: t("guardNoR") };
+  if (tone === "stop") return { tone, text: t("guardStop") };
+  if (tone === "warn") return { tone, text: t("guardWarn").replace("{n}", n).replace("{losses}", losses).replace("{limit}", which) };
+  return { tone, text: t("guardOk").replace("{n}", n).replace("{losses}", losses) };
+}
+
+export default function DayAside({ doc, promise, discipline, heat, streak, avg30, badges, newBadgeKey, account, balance, stats, guard, sessions, pairs, activeSessionId }) {
+  const { t } = useLanguage();
   const groups = [
     ["Przygotowanie", discipline.prep],
     ["Handel", discipline.trade],
@@ -16,12 +35,19 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
   const stop = dailyStopPercent(doc);
   const stopMoney = balance > 0 ? (balance * stop) / 100 : null;
   const propPct = parseFloat(account?.max_daily_loss_percent);
-  const propMoney = balance > 0 && propPct > 0 ? (balance * propPct) / 100 : null;
+  const totalPct = parseFloat(account?.max_account_loss);
+  const propName = account?.prop_firm || account?.broker || account?.name || "prop";
+  const guardMsg = guard ? guardMessage(guard, t) : null;
   const risk = riskPercent(doc);
   const oneR = balance > 0 ? (balance * risk) / 100 : null;
   const mood = moodLevel(doc);
   const sessionNames = sessionsSummary(sessions, selectedSessionIds(doc)).names;
-  const biasList = pairs.filter((p) => doc?.bias_levels?.[p]?.bias);
+  // Plan sesji: trwającej / najbliższej (dziś) albo pierwszej — każda sesja ma własny bias i plan.
+  const planIds = selectedSessionIds(doc);
+  const planSid = planIds.includes(activeSessionId) ? activeSessionId : planIds[0] || null;
+  const splan = sessionPlanOf(doc, planSid);
+  const planSessionName = planIds.length > 1 ? sessions.find((x) => x.id === planSid)?.name || "" : "";
+  const biasList = pairs.filter((p) => splan.bias_levels[p]?.bias);
   const promiseRule = doc?.promise?.acknowledged ? promise?.rule : null;
 
   return (
@@ -130,16 +156,16 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
               <i style={{ width: `${stopMoney ? Math.min(100, (used / stopMoney) * 100) : 0}%`, background: "var(--warn)" }} />
             </div>
           </div>
-          {propMoney != null ? (
+          {guard?.daily ? (
             <div>
               <div className="row">
                 <span>
-                  Daily loss {account?.broker || account?.name || "prop"} ({propPct}%)
+                  Daily loss {propName} ({propPct}%)
                 </span>
-                <b>{fmtMoney(Math.max(0, propMoney - used), { sign: false })}</b>
+                <b>{fmtMoney(guard.daily.left, { sign: false })}</b>
               </div>
               <div className="bar">
-                <i style={{ width: `${Math.min(100, (used / propMoney) * 100)}%`, background: "var(--loss)" }} />
+                <i style={{ width: `${Math.min(100, guard.daily.ratio * 100)}%`, background: "var(--loss)" }} />
               </div>
             </div>
           ) : (
@@ -148,6 +174,24 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
               <b className="mut">ustaw w Kontach</b>
             </div>
           )}
+          {guard?.total ? (
+            <div>
+              <div className="row">
+                <span>
+                  {t("guardTotalRow")} ({totalPct}%)
+                </span>
+                <b>{fmtMoney(guard.total.left, { sign: false })}</b>
+              </div>
+              <div className="bar">
+                <i style={{ width: `${Math.min(100, guard.total.ratio * 100)}%`, background: "var(--loss)" }} />
+              </div>
+            </div>
+          ) : null}
+          {guardMsg ? (
+            <p className={`gmsg ${guardMsg.tone}`} role="status" style={{ color: GUARD_COLOR[guardMsg.tone] }}>
+              {guardMsg.text}
+            </p>
+          ) : null}
           <div className="row">
             <span>1R przy {risk.toFixed(2)}%</span>
             <b>{oneR == null ? "—" : fmtMoney(oneR, { sign: false })}</b>
@@ -167,11 +211,11 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
             Sesje: <b>{sessionNames || "—"}</b>
           </div>
           <div>
-            Bias:{" "}
+            Bias{planSessionName ? ` (${planSessionName})` : ""}:{" "}
             <b>
               {biasList.length
                 ? biasList.map((p, i) => {
-                    const b = doc.bias_levels[p].bias;
+                    const b = splan.bias_levels[p].bias;
                     return (
                       <span key={p}>
                         {i ? ", " : ""}
@@ -194,7 +238,7 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
               </>
             ) : null}
           </div>
-          {doc?.plan_sentence ? <div style={{ color: "var(--fg)", borderTop: "1px solid var(--line)", paddingTop: 8, marginTop: 2 }}>{doc.plan_sentence}</div> : null}
+          {splan.plan_sentence.trim() ? <div style={{ color: "var(--fg)", borderTop: "1px solid var(--line)", paddingTop: 8, marginTop: 2 }}>{splan.plan_sentence}</div> : null}
           {promiseRule ? (
             <div style={{ borderTop: "1px solid var(--line)", paddingTop: 8, marginTop: 2 }}>
               <span className="wrn">Obietnica: </span>

@@ -1,8 +1,11 @@
 ﻿import { useState, useEffect } from "react";
 import PropPanel from "@/components/accounts/PropPanel";
+import { PropCostsSection, PropSettingsSection } from "@/components/accounts/PropSettingsFields";
+import { isPropAccount, isPropAccountType, propFieldsPayload, propFormState, withoutPropFields } from "@/lib/propAccountFields";
 import KpiStrip from "@/components/common/KpiStrip";
 import { PageHeader } from "@/components/common/PageShell";
-import { computePropStatus } from "@/lib/propRules";
+import { computePropStatus, propLimitOverrides, sumTrueNet } from "@/lib/propRules";
+import { getTradeTimeSource } from "@/lib/userSettings";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/AuthContext";
 import { getTradingAccounts, createTradingAccount, deleteTradingAccount, updateTradingAccount, getTrades } from "@/lib/localStorage";
@@ -152,7 +155,12 @@ export default function Accounts() {
   const netSum = statuses.reduce((sum, { status }) => sum + status.netPL, 0);
   const capitalSum = statuses.reduce((sum, { status }) => sum + (status.equity ?? 0), 0);
   const closedCount = trades.filter((trade) => accounts.some((account) => String(account.id) === String(trade.account_id)) && isClosedTrade(trade)).length;
-  const alertCount = statuses.filter(({ status }) => [status.daily?.todayUsed, status.total?.used].some((used) => used != null && used > 0.7)).length;
+  const alertCount = statuses.filter(({ account, status }) => {
+    const overrides = propLimitOverrides(account, trades, status, { sourceZone: getTradeTimeSource() });
+    const daily = overrides.daily || status.daily;
+    const total = overrides.total || status.total;
+    return [daily?.todayUsed, total?.used].some((used) => used != null && used > 0.7);
+  }).length;
   const fmtMoney = (value, signed = false) => {
     if (singleCurrency == null || !Number.isFinite(value)) return null;
     if (pnl.mode === "percent") {
@@ -160,11 +168,27 @@ export default function Accounts() {
     }
     return `${signed && value > 0 ? "+" : ""}${value.toFixed(2)}${singleCurrency ? ` ${singleCurrency}` : ""}`;
   };
+  // Prawdziwy wynik prop: konta Challenge/Funded lub z kosztami (P&L − koszty + wypłaty).
+  const propAccounts = accounts.filter(isPropAccount);
+  const propTrue = propAccounts.length ? sumTrueNet(propAccounts, trades) : null;
+  const propInitial = propAccounts.reduce((sum, account) => sum + (computePropStatus(account, []).initial || 0), 0);
+  const fmtPropMoney = (value) => {
+    if (!propTrue || propTrue.mixed || !Number.isFinite(value)) return null;
+    if (pnl.mode === "percent") return propInitial > 0 ? `${value > 0 ? "+" : ""}${((value / propInitial) * 100).toFixed(2)}%` : null;
+    return `${value > 0 ? "+" : ""}${value.toFixed(2)}${propTrue.currency ? ` ${propTrue.currency}` : ""}`;
+  };
   const kpiItems = [
     { key: "active", label: t("accKpiActive"), value: `${accounts.filter(isAccountActive).length} / ${accounts.length}` },
     { key: "capital", label: t("accKpiCapital"), value: pnl.mode === "percent" ? null : fmtMoney(capitalSum), hint: singleCurrency == null ? t("accKpiMixed") : undefined },
     { key: "net", label: t("accKpiNet"), value: fmtMoney(netSum, true), tone: netSum > 0 ? "profit" : netSum < 0 ? "loss" : undefined, hint: singleCurrency == null ? t("accKpiMixed") : undefined },
     { key: "trades", label: t("accKpiTrades"), value: String(closedCount) },
+    ...(propTrue ? [{
+      key: "trueProp",
+      label: t("accKpiTrueProp"),
+      value: propTrue.mixed ? null : fmtPropMoney(propTrue.trueNet),
+      tone: propTrue.trueNet > 0 ? "profit" : propTrue.trueNet < 0 ? "loss" : undefined,
+      hint: propTrue.mixed ? t("accKpiMixed") : `${t("accKpiTruePropHint")} · ${t("truePnlCosts")} ${fmtPropMoney(-propTrue.costs) ?? "—"}`,
+    }] : []),
     { key: "alerts", label: t("accKpiAlerts"), value: String(alertCount), tone: alertCount > 0 ? "warn" : undefined, hint: t("accKpiAlertsHint") },
   ];
   const visibleAccounts = accounts.filter((account) => {
@@ -209,6 +233,7 @@ export default function Accounts() {
                 </DialogHeader>
                 <AccountForm
                   account={editingAccount}
+                  accounts={accounts}
                   onSubmit={(data) => {
                     if (editingAccount) {
                       updateMutation.mutate({ id: editingAccount.id, data });
@@ -227,7 +252,7 @@ export default function Accounts() {
             </>
           )}
         />
-        {accounts.length > 0 ? <KpiStrip items={kpiItems} /> : null}
+        {accounts.length > 0 ? <KpiStrip items={kpiItems} columns={propTrue ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6" : undefined} /> : null}
 
         {accounts.length === 0 ? (
           <div className="text-center py-12 px-4">
@@ -249,6 +274,7 @@ export default function Accounts() {
                   <DialogTitle>Dodaj nowe konto</DialogTitle>
                 </DialogHeader>
                 <AccountForm
+                  accounts={accounts}
                   onSubmit={(data) => createMutation.mutate(data)}
                   onCancel={() => setShowForm(false)}
                   isLoading={createMutation.isPending}
@@ -268,6 +294,7 @@ export default function Accounts() {
               <AccountCard
                 key={account.id}
                 account={account}
+                accounts={accounts}
                 trades={trades}
                 user={user}
                 queryClient={queryClient}
@@ -309,7 +336,7 @@ export default function Accounts() {
   );
 }
 
-function AccountCard({ account, trades, user, queryClient, onEdit, onDelete, onToggleActive }) {
+function AccountCard({ account, accounts, trades, user, queryClient, onEdit, onDelete, onToggleActive }) {
   const pnl = usePnlDisplay();
   const accountTypeColors = {
     Live: "var(--ds-pos)",
@@ -500,7 +527,7 @@ function AccountCard({ account, trades, user, queryClient, onEdit, onDelete, onT
           </div>
         </div>
 
-        <PropPanel account={account} trades={trades} />
+        <PropPanel account={account} trades={trades} accounts={accounts} />
 
         {account.notes && (
           <div className={`pt-3 border-t ${getAccountDividerColor()}`}>
@@ -512,7 +539,7 @@ function AccountCard({ account, trades, user, queryClient, onEdit, onDelete, onT
   );
 }
 
-function AccountForm({ account, onSubmit, onCancel, isLoading }) {
+function AccountForm({ account, accounts = [], onSubmit, onCancel, isLoading }) {
   const accountTypeColors = {
     Live: "#7DDC6B",
     Demo: "#9099B2",
@@ -533,7 +560,8 @@ function AccountForm({ account, onSubmit, onCancel, isLoading }) {
     is_active: true,
     profit_target: '',
     notes: '',
-    color: accountTypeColors.Demo
+    color: accountTypeColors.Demo,
+    ...propFormState(null)
   });
 
   // Reset form when account changes (for editing) or when not editing (for new account)
@@ -553,7 +581,8 @@ function AccountForm({ account, onSubmit, onCancel, isLoading }) {
         is_active: account.is_active !== false,
         profit_target: account.profit_target?.toString() || '',
         notes: account.notes || '',
-        color: account.color || accountTypeColors[account.account_type] || accountTypeColors.Demo
+        color: account.color || accountTypeColors[account.account_type] || accountTypeColors.Demo,
+        ...propFormState(account)
       });
     } else {
       // Reset to empty form for new account
@@ -571,7 +600,8 @@ function AccountForm({ account, onSubmit, onCancel, isLoading }) {
         is_active: true,
         profit_target: '',
         notes: '',
-        color: accountTypeColors.Demo
+        color: accountTypeColors.Demo,
+        ...propFormState(null)
       });
     }
   }, [account]);
@@ -598,12 +628,14 @@ function AccountForm({ account, onSubmit, onCancel, isLoading }) {
     }
 
     const submitData = {
-      ...formData,
+      ...withoutPropFields(formData),
       initial_balance: parseFloat(formData.initial_balance),
       current_balance: formData.current_balance ? parseFloat(formData.current_balance) : parseFloat(formData.initial_balance),
       max_daily_loss_percent: formData.max_daily_loss_percent ? parseFloat(formData.max_daily_loss_percent) : null,
       max_account_loss: formData.max_account_loss ? parseFloat(formData.max_account_loss) : null,
-      profit_target: formData.profit_target ? parseFloat(formData.profit_target) : null
+      profit_target: formData.profit_target ? parseFloat(formData.profit_target) : null,
+      // Opcjonalne pola prop: puste pomijane (nowe konto) lub czyszczone null (edycja).
+      ...propFieldsPayload(formData, account)
     };
 
     onSubmit(submitData);
@@ -760,6 +792,13 @@ function AccountForm({ account, onSubmit, onCancel, isLoading }) {
                 />
               </div>
             </div>
+
+            {isPropAccountType(formData.account_type) ? (
+              <PropSettingsSection formData={formData} setFormData={setFormData} accounts={accounts} account={account} />
+            ) : null}
+            {isPropAccountType(formData.account_type) || formData.prop_costs?.length ? (
+              <PropCostsSection formData={formData} setFormData={setFormData} />
+            ) : null}
 
             <div>
               <Label>Notatki</Label>

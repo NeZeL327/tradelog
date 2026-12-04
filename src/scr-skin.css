@@ -243,11 +243,11 @@ html:not(.dark) [data-radix-popper-content-wrapper] > div {
 }
 .journal-cal-day[data-in-range="true"] {
   border-radius: 0;
-  background: color-mix(in srgb, #6B7CFF 18%, transparent);
+  background: color-mix(in srgb, var(--ds-accent) 18%, transparent);
 }
 .journal-cal-day[data-edge="true"] {
-  background: #6B7CFF;
-  color: #fff;
+  background: var(--ds-accent);
+  color: var(--ds-accent-fg);
   border-radius: 999px;
 }
 .journal-cal-day[data-range-start="true"]:not([data-range-end="true"]) {
@@ -280,11 +280,11 @@ html:not(.dark) [data-radix-popper-content-wrapper] > div {
 }
 .journal-cal-action-primary {
   border-color: transparent;
-  background: #6B7CFF;
-  color: #fff;
+  background: var(--ds-accent);
+  color: var(--ds-accent-fg);
 }
 .journal-cal-action-primary:hover {
-  background: #7b8aff;
+  background: color-mix(in srgb, var(--ds-accent) 88%, #fff);
 }
 
 html.dark [role="dialog"],
@@ -315,7 +315,7 @@ html.dark .app-side-nav .dock-scroll::-webkit-scrollbar {
 }
 
 html.dark .app-side-nav .dock-logo {
-  filter: drop-shadow(0 0 10px rgba(107, 124, 255, 0.45));
+  filter: drop-shadow(0 0 10px rgba(233, 228, 216, 0.18));
 }
 
 @media (max-width: 639px) {
@@ -487,9 +487,9 @@ html.dark .app-atmosphere button.bg-primary,
 html.dark [role="dialog"] button.bg-primary,
 html.dark [role="alertdialog"] button.bg-primary {
   background-color: var(--ds-accent) !important;
-  color: #ffffff !important;
+  color: var(--ds-accent-fg) !important;
   border: 1px solid transparent !important;
-  box-shadow: 0 0 16px rgba(107, 124, 255, 0.3) !important;
+  box-shadow: 0 0 14px rgba(233, 228, 216, 0.12) !important;
 }
 
 html.dark .app-atmosphere .bg-red-600,
@@ -577,7 +577,7 @@ html.dark .app-atmosphere main table tbody tr.bg-accent td,
 html.dark .app-atmosphere main table tbody tr[data-state="selected"] td,
 html.dark .app-atmosphere main table tbody tr[data-row-selected="true"] td {
   background: var(--ds-sel) !important;
-  border-color: rgba(107, 124, 255, 0.45) !important;
+  border-color: rgba(233, 228, 216, 0.45) !important;
 }
 
 /* ---------- Tabs (radix) ---------- */
@@ -1053,14 +1053,14 @@ html.dark .app-side-nav .dock-plus {
   transition: box-shadow 150ms ease, transform 150ms ease;
 }
 html.dark .app-side-nav .dock-plus:hover {
-  box-shadow: 0 0 0 1px rgba(107, 124, 255, 0.5), 0 0 32px rgba(107, 124, 255, 0.7);
+  box-shadow: 0 0 0 1px rgba(233, 228, 216, 0.35), 0 0 24px rgba(233, 228, 216, 0.18);
 }
 html.dark[data-motion="full"] .app-side-nav .dock-plus:hover {
   animation: ds-plus-pulse 1.6s ease-in-out infinite;
 }
 @keyframes ds-plus-pulse {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(107, 124, 255, 0.5), 0 0 22px rgba(107, 124, 255, 0.55); }
-  50% { box-shadow: 0 0 0 2px rgba(107, 124, 255, 0.55), 0 0 40px rgba(107, 124, 255, 0.9); }
+  0%, 100% { box-shadow: 0 0 0 1px rgba(233, 228, 216, 0.3), 0 0 16px rgba(233, 228, 216, 0.12); }
+  50% { box-shadow: 0 0 0 2px rgba(233, 228, 216, 0.4), 0 0 28px rgba(233, 228, 216, 0.22); }
 }
 
 /* ---------- Pressed state: `scale` composes with any transform utility already on the element ---------- */
@@ -1089,7 +1089,7 @@ tr.ds-spot::after {
   border-radius: 12px;
 }
 html:not(.dark) .ds-spot::after {
-  background: radial-gradient(260px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(107, 124, 255, 0.07), transparent 65%);
+  background: radial-gradient(260px circle at var(--spot-x, 50%) var(--spot-y, 50%), rgba(233, 228, 216, 0.07), transparent 65%);
 }
 @media (hover: hover) and (pointer: fine) {
   .ds-spot:hover::after {
@@ -1099,14 +1099,14 @@ html:not(.dark) .ds-spot::after {
 
 /* ---------- Day trades table: accent-tinted hairline on hover ---------- */
 html.dark .app-atmosphere main table.day-trades tbody tr:hover td {
-  border-top-color: rgba(107, 124, 255, 0.28) !important;
-  border-bottom-color: rgba(107, 124, 255, 0.28) !important;
+  border-top-color: rgba(233, 228, 216, 0.28) !important;
+  border-bottom-color: rgba(233, 228, 216, 0.28) !important;
 }
 html.dark .app-atmosphere main table.day-trades tbody tr:hover td:first-child {
-  border-left-color: rgba(107, 124, 255, 0.28) !important;
+  border-left-color: rgba(233, 228, 216, 0.28) !important;
 }
 html.dark .app-atmosphere main table.day-trades tbody tr:hover td:last-child {
-  border-right-color: rgba(107, 124, 255, 0.28) !important;
+  border-right-color: rgba(233, 228, 216, 0.28) !important;
 }
 
 /* ---------- Selected day tile: one light sweep per selection ---------- */
@@ -1119,7 +1119,7 @@ html.dark .app-atmosphere main table.day-trades tbody tr:hover td:last-child {
   animation: ds-sheen 600ms var(--ds-ease) both;
 }
 html:not(.dark) .day-tile-sheen {
-  background: linear-gradient(105deg, transparent 30%, rgba(107, 124, 255, 0.12) 50%, transparent 70%);
+  background: linear-gradient(105deg, transparent 30%, rgba(233, 228, 216, 0.12) 50%, transparent 70%);
 }
 @keyframes ds-sheen {
   from { transform: translateX(-110%); }

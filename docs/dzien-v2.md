@@ -39,9 +39,11 @@ Logika: `src/lib/dayFlow.js` (+ testy `dayFlow.test.mjs`). Widoki: `src/componen
 | `import_done_at` | ISO string | import zrobiony / „dziś nie było transakcji” |
 | `discipline_day` | `{ score, prep, trade, review, total }` | wynik dnia za dyscyplinę (zapisywany przy każdym zapisie) |
 | `closed_at` | ISO string | moment zamknięcia |
+| `live_entries` | `[{ id, time "HH:MM", symbol, direction: "long"\|"short", risk_percent, strategy_id, sl, tp, note, status: "open"\|"win"\|"loss"\|"be"\|"cancelled", result_r, created_at, updated_at }]` | „Wchodzę w transakcję”: wejścia zapisane na żywo (edytowalne); nie tworzą transakcji w dzienniku |
+| `session_plans` | `{ [sesja]: { bias_levels, prep: { htf_bias, liquidity, poi, calendar, head: bool }, plan_sentence } }` | plan osobno dla każdej sesji (zakładki „Plan dla sesji” w kroku Plan). Pola `bias_levels`, `rules_manual.prep` i `plan_sentence` zawsze odbijają plan **pierwszej** wybranej sesji (dyscyplina, „Brakuje: …”, stara strona bez zmian). Stary dzień bez `session_plans`: pierwsza sesja czyta stare pola. Logika: `src/lib/sessionPlans.js` |
 
 Używane istniejące pola: `status` (`active` / `closed`), `mapping_session` (wypełniane pierwszą wybraną sesją, `nyam`/`nypm` → `ny`, żeby stara strona działała), `parameters.trade_limit`, `parameters.max_risk_percent`,
-`session_notes`, `post_session.went_well`, `post_session.improve_next`.
+`session_notes` (notatki mają teraz edytowalną godzinę `created_at` i opcjonalne `edited_at`), `post_session.went_well`, `post_session.improve_next`.
 
 `users/{uid}/trades/{id}` — nowe opcjonalne pole `discipline_rating` (1–5). Setup = istniejące `strategy_id`.
 Zapis przez istniejące `updateTrade`.

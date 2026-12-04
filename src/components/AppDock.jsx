@@ -169,7 +169,7 @@ export default function AppDock({ user, onLogout }) {
           <button
             type="button"
             onClick={() => navigate(`${createPageUrl("Journal")}?add=1`)}
-            className="dock-plus ds-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ds-accent text-white transition-[filter] duration-200 hover:brightness-110"
+            className="dock-plus ds-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ds-accent text-ds-accent-fg transition-[filter] duration-200 hover:brightness-110"
           >
             <Plus className="h-4 w-4 shrink-0" strokeWidth={2} />
             <span className="sr-only">{addLabel}</span>

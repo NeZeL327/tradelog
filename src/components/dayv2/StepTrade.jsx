@@ -1,9 +1,10 @@
 // Krok 2 — Handel: liczniki, ostrzeżenia, zasady AUTO, notatki z godziną.
 import { useState } from "react";
-import { X } from "lucide-react";
 import { QUICK_NOTES, fmtMoney, fmtR } from "@/lib/dayFlow";
 import { durationLabel, hhmmOf, nowInWarsaw, warsawMinutesOf } from "@/lib/daySessions";
 import { Check } from "./parts";
+import { NoteComposer, NotesList } from "./NotesPanel";
+import { LiveEntries } from "./LiveEntries";
 
 export function noteTime(note, dateIso) {
   const at = note?.created_at ? new Date(note.created_at) : null;
@@ -49,8 +50,8 @@ export function NoteInput({ onAdd, big = false, autoFocus = false }) {
   );
 }
 
-export default function StepTrade({ doc, dateIso, isToday, nowMin, stats, views, limit, stopMoney, session, checks, onAddNote, onRemoveNote, onGo }) {
-  const notes = notesChrono(doc);
+export default function StepTrade({ doc, dateIso, isToday, nowMin, stats, views, limit, stopMoney, session, checks, onAddNote, onEditNote, onRemoveNote, entryProps, onGo }) {
+  const notes = Array.isArray(doc?.session_notes) ? doc.session_notes : [];
   const lastLoss = views.length && (views[views.length - 1].net ?? 0) < 0;
   const used = Math.max(0, -stats.net);
   let sessionSub = "Wybierz sesję w planie";
@@ -131,27 +132,29 @@ export default function StepTrade({ doc, dateIso, isToday, nowMin, stats, views,
         </div>
       </div>
 
+      {entryProps ? (
+        <div className="card">
+          <div className="ch">
+            <h2>Wejścia w transakcje</h2>
+            <span className="h">Zapis na żywo — edytowalny, nie zmienia transakcji z importu</span>
+          </div>
+          <LiveEntries {...entryProps} />
+        </div>
+      ) : null}
+
       <div className="card">
         <div className="ch">
           <h2>Notatki z sesji</h2>
-          <span className="h">Enter dodaje wpis z godziną</span>
+          <span className="h">Enter dodaje wpis · zegar = godzina ręcznie · ołówek = edycja</span>
         </div>
-        <div className="notes">
-          {notes.length ? (
-            notes.map((n) => (
-              <div className="note" key={n.id || n.created_at}>
-                <time>{noteTime(n, dateIso)}</time>
-                <span>{n.text}</span>
-                <button type="button" className="xbtn" aria-label="Usuń notatkę" onClick={() => onRemoveNote(n)}>
-                  <X className="ico" style={{ width: 13, height: 13 }} />
-                </button>
-              </div>
-            ))
-          ) : (
-            <div className="muted-empty">Brak notatek. Zapisz, co widzisz na wykresie, choćby dwa słowa.</div>
-          )}
-        </div>
-        <NoteInput onAdd={onAddNote} />
+        <NotesList
+          notes={notes}
+          dateIso={dateIso}
+          onEdit={onEditNote}
+          onRemove={onRemoveNote}
+          empty="Brak notatek. Zapisz, co widzisz na wykresie, choćby dwa słowa."
+        />
+        <NoteComposer dateIso={dateIso} onAdd={onAddNote} />
         <div className="qchips">
           {QUICK_NOTES.map((q) => (
             <button key={q} type="button" className="chip" onClick={() => onAddNote(q)}>

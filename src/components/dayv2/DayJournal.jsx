@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import { addDays, endOfMonth, format, startOfMonth, startOfWeek } from "date-fns";
 import { pl } from "date-fns/locale";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Eye, Pencil, Trash2 } from "lucide-react";
 import { DAY_TAGS, MOODS, curvePoints, fmtMoney, fmtPf, fmtR, journalDays, monthSummary } from "@/lib/dayFlow";
 import { SESSION_WINDOWS, selectedSessionIds } from "@/lib/daySessions";
 import { tradeMistakes } from "@/lib/calendarAggregates";
@@ -24,7 +24,7 @@ function hasErrors(day) {
   return day.tags.some((t) => BAD_TAGS.has(t)) || day.views.some((v) => tradeMistakes(v.trade).length);
 }
 
-export default function DayJournal({ trades, plans, accountId, monthIso, onMonth, todayIso, strategies, liveScores, onOpenDay }) {
+export default function DayJournal({ trades, plans, accountId, monthIso, onMonth, todayIso, strategies, liveScores, onOpenDay, onDeleteDay, onPreviewDay }) {
   const [filter, setFilter] = useState("all");
   const [expandAll, setExpandAll] = useState(false);
   const [open, setOpen] = useState({});
@@ -215,6 +215,8 @@ export default function DayJournal({ trades, plans, accountId, monthIso, onMonth
               expanded={expandAll || !!open[d.dateIso]}
               onToggle={() => setOpen((o) => ({ ...o, [d.dateIso]: !o[d.dateIso] }))}
               onOpenDay={onOpenDay}
+              onDeleteDay={onDeleteDay}
+              onPreviewDay={onPreviewDay}
             />
           ))
         ) : (
@@ -225,7 +227,7 @@ export default function DayJournal({ trades, plans, accountId, monthIso, onMonth
   );
 }
 
-function DayCardRow({ day, todayIso, strategies, expanded, onToggle, onOpenDay }) {
+function DayCardRow({ day, todayIso, strategies, expanded, onToggle, onOpenDay, onDeleteDay, onPreviewDay }) {
   const s = day.stats;
   const date = dateOf(day.dateIso);
   const mood = Number.isInteger(day.plan?.mood_v2?.level) ? MOODS[day.plan.mood_v2.level] : null;
@@ -269,11 +271,30 @@ function DayCardRow({ day, todayIso, strategies, expanded, onToggle, onOpenDay }
             <ScoreRing score={day.score} size={40} stroke={4} fontSize={11} label={day.score == null ? "—" : String(day.score)} />
             DYSC.
           </div>
-          {day.today || (!day.closed && isPast) ? (
+          <div className="jact">
+            {day.plan && onPreviewDay ? (
+              <button type="button" className="xbtn eye" aria-label={`Podgląd dnia ${day.dateIso}`} title="Podgląd dnia" onClick={() => onPreviewDay(day.dateIso)}>
+                <Eye className="ico" style={{ width: 15, height: 15 }} />
+              </button>
+            ) : null}
             <button type="button" className={`btn sm${day.today ? " pri" : ""}`} onClick={() => onOpenDay(day.dateIso)}>
-              Otwórz dzień
+              {day.closed ? (
+                <>
+                  <Pencil className="ico" style={{ width: 14, height: 14 }} />
+                  Edytuj
+                </>
+              ) : day.today || isPast || day.plan ? (
+                "Otwórz dzień"
+              ) : (
+                "Zaplanuj"
+              )}
             </button>
-          ) : null}
+            {day.plan && onDeleteDay ? (
+              <button type="button" className="xbtn" aria-label={`Usuń dzień ${day.dateIso}`} title="Usuń dzień" onClick={() => onDeleteDay(day.dateIso)}>
+                <Trash2 className="ico" style={{ width: 15, height: 15 }} />
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
       {s.n ? (

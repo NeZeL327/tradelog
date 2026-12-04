@@ -4,8 +4,8 @@ import { motionEnabled, motionScale } from "@/lib/motion";
 export const CHART = {
   profit: "#7DDC6B",
   loss: "#F2555F",
-  accent: "#6B7CFF",
-  line: "#6B7CFF",
+  accent: "#C9C2B4",
+  line: "#C9C2B4",
   muted: "#7A8299",
   grid: "rgba(128, 140, 165, 0.12)",
   axis: "#7A8299",
