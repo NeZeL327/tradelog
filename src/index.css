@@ -4035,3 +4035,53 @@ img[data-safe-img]:not([data-loaded]) {
 .app-side-nav .dock-item:nth-child(7) { animation-delay: calc(180ms * var(--motion-scale)); }
 .app-side-nav .dock-item:nth-child(8) { animation-delay: calc(210ms * var(--motion-scale)); }
 .app-side-nav .dock-item:nth-child(n + 9) { animation-delay: calc(240ms * var(--motion-scale)); }
+
+/* ===== ETAP G9 — ruch, który pomaga czytać: co się zmieniło, gdzie patrzeć, co jest otwarte. =====
+   Wyłączenie: tryb "off" / ogranicz ruch. */
+/* Zmiana liczby: krótki błysk tła — zielony gdy wzrosła, czerwony gdy spadła. */
+[data-trend="up"] { --value-flash: color-mix(in srgb, var(--ds-pos, #3fb950) 26%, transparent); }
+[data-trend="down"] { --value-flash: color-mix(in srgb, var(--ds-neg, #f85149) 26%, transparent); }
+.motion-value-swap[data-trend] {
+  border-radius: 4px;
+  animation: motion-value-swap var(--motion-fast) var(--motion-ease) both,
+    value-flash calc(1400ms * var(--motion-scale)) ease-out both;
+}
+.motion-num[data-trend] { border-radius: 4px; }
+.motion-num[data-phase="done"][data-trend] {
+  animation: num-land calc(320ms * var(--motion-scale)) cubic-bezier(0.34, 1.56, 0.64, 1) backwards,
+    value-flash calc(1400ms * var(--motion-scale)) ease-out both;
+}
+@keyframes value-flash {
+  from { background-color: var(--value-flash); box-shadow: 0 0 0 3px var(--value-flash); }
+  to { background-color: transparent; box-shadow: 0 0 0 3px transparent; }
+}
+/* Rozwijane sekcje (ui/collapsible): treść łagodnie się pojawia. */
+.motion-collapsible[data-state="open"] {
+  animation: page-rise calc(260ms * var(--motion-scale)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+/* Strzałka w otwartej liście / menu obraca się do góry (tam, gdzie komponent sam jej nie obraca). */
+svg.lucide-chevron-down {
+  transition: rotate calc(200ms * var(--motion-scale)) var(--motion-ease);
+}
+[data-state="open"]:not([class*="rotate"]) > svg.lucide-chevron-down:not([class*="rotate"]),
+[aria-expanded="true"]:not([class*="rotate"]) > svg.lucide-chevron-down:not([class*="rotate"]) {
+  rotate: 180deg;
+}
+/* Cel przewinięcia ("tu uzupełnij", skok do dnia): obrys pulsuje dwa razy. */
+.motion-flash,
+.dz .jday.flash {
+  animation: target-flash calc(1600ms * var(--motion-scale)) ease-out;
+}
+@keyframes target-flash {
+  0%, 50%, 100% { box-shadow: 0 0 0 0 transparent; }
+  15%, 65% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-accent) 55%, transparent); }
+}
+/* Błąd w polu formularza: krótkie potrząśnięcie, żeby oko trafiło w to pole. */
+[aria-invalid="true"] {
+  animation: field-shake calc(360ms * var(--motion-scale)) ease-in-out;
+}
+@keyframes field-shake {
+  0%, 100% { translate: 0 0; }
+  20%, 60% { translate: -4px 0; }
+  40%, 80% { translate: 4px 0; }
+}

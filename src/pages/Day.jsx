@@ -407,7 +407,13 @@ export default function Day() {
   const onNext = (action) => {
     if (action === "plan") {
       go(0);
-      setTimeout(() => document.querySelector(".dz .mood, .dz .sess")?.closest(".card")?.scrollIntoView({ behavior: "smooth", block: "center" }), 300);
+      setTimeout(() => {
+        const card = document.querySelector(".dz .mood, .dz .sess")?.closest(".card");
+        card?.scrollIntoView({ behavior: "smooth", block: "center" });
+        // Krótkie pulsowanie obrysu pokazuje, gdzie trzeba uzupełnić plan.
+        card?.classList.add("motion-flash");
+        setTimeout(() => card?.classList.remove("motion-flash"), 1800);
+      }, 300);
     } else if (action === "go1") {
       toast.success("Plan zapisany. Powodzenia na sesji.");
       go(1);

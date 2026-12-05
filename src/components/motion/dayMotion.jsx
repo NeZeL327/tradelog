@@ -82,9 +82,17 @@ export function CountUp({ value, format = defaultFormat, decimals, duration = MO
   const animated = scale > 0 && Number.isFinite(value);
   const [shown, setShown] = useState(() => (animated ? 0 : value));
   const [phase, setPhase] = useState(animated ? "roll" : "idle");
+  const [flash, setFlash] = useState({ key: 0, trend: "" });
   const fromRef = useRef(animated ? 0 : value);
+  const prevValueRef = useRef(value);
 
   useEffect(() => {
+    // Późniejsza zmiana wartości (nie pierwsze wejście): błysk w kolorze kierunku zmiany.
+    const prev = prevValueRef.current;
+    if (Number.isFinite(prev) && Number.isFinite(value) && prev !== value) {
+      setFlash((f) => ({ key: f.key + 1, trend: value > prev ? "up" : "down" }));
+    }
+    prevValueRef.current = value;
     if (!animated || fromRef.current === value) {
       fromRef.current = value;
       setShown(value);
@@ -110,9 +118,9 @@ export function CountUp({ value, format = defaultFormat, decimals, duration = MO
 
   const current = shown === value || !Number.isFinite(shown) ? value : decimals != null ? Number(shown.toFixed(decimals)) : shown;
   // Liczba "ląduje": w trakcie odliczania lekko rozmyta, na końcu wskakuje na miejsce (CSS .motion-num).
-  if (phase === "idle") return format(current);
+  if (phase === "idle" && !flash.key) return format(current);
   return (
-    <Tag className="motion-num" data-phase={phase}>
+    <Tag key={flash.key} className="motion-num" data-phase={phase} data-trend={flash.trend || undefined}>
       {format(current)}
     </Tag>
   );

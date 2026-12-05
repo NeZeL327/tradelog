@@ -13,6 +13,21 @@ function parseNumericToken(token) {
   return { value: Number(digits) / 10 ** decimals, decimals, decimalSep, groupSep };
 }
 
+// Kierunek zmiany pierwszej liczby w tekście ("−$120" → "+$40" = "up"); pusty, gdy nie da się porównać.
+function signedValue(text) {
+  const match = /([−-])?\s*[^\d−-]{0,3}?(\d[\d.,   ]*\d|\d)/.exec(String(text ?? ""));
+  if (!match) return null;
+  const value = parseNumericToken(match[2].trim()).value;
+  return match[1] ? -value : value;
+}
+
+function trendOf(prev, next) {
+  const a = signedValue(prev);
+  const b = signedValue(next);
+  if (a == null || b == null || a === b) return "";
+  return b > a ? "up" : "down";
+}
+
 function formatLike(value, { decimals, decimalSep, groupSep }) {
   const [whole, fraction] = value.toFixed(decimals).split(".");
   const grouped = groupSep ? whole.replace(/\B(?=(\d{3})+(?!\d))/g, groupSep) : whole;
@@ -30,6 +45,8 @@ export default function CountUpText({ text, countUp = true }) {
   const mountedRef = useRef(false);
   const [swapKey, setSwapKey] = useState(0);
   const [phase, setPhase] = useState("idle");
+  const [trend, setTrend] = useState("");
+  const prevTextRef = useRef(text);
   textRef.current = text;
 
   useEffect(() => {
@@ -63,11 +80,19 @@ export default function CountUpText({ text, countUp = true }) {
       mountedRef.current = true;
       return;
     }
+    setTrend(trendOf(prevTextRef.current, text));
+    prevTextRef.current = text;
     setShown(text);
     setSwapKey((key) => key + 1);
   }, [text]);
 
-  if (swapKey) return <span key={swapKey} className="motion-value-swap">{shown}</span>;
+  // Zmiana wartości (np. filtr): krótki błysk zielony (w górę) / czerwony (w dół) — łatwiej zauważyć, co się zmieniło.
+  if (swapKey)
+    return (
+      <span key={swapKey} className="motion-value-swap" data-trend={trend || undefined}>
+        {shown}
+      </span>
+    );
   // Odliczanie: liczba lekko rozmyta, na końcu "ląduje" (CSS .motion-num, jak na wzorcu wideo).
   return phase === "idle" ? shown : <span className="motion-num" data-phase={phase}>{shown}</span>;
 }
