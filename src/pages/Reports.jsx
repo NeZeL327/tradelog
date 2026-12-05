@@ -135,7 +135,7 @@ export default function Reports() {
           <th className="py-2 text-right font-medium">{t("stColNet")}</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody className="motion-rows">
         {rows.map((row) => (
           <tr key={row.key} className="border-b border-ds-line last:border-0">
             <td className="py-2 text-ds-text">{nameOf(row)}</td>

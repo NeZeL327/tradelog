@@ -1,13 +1,16 @@
 // Pasek "Dziś": data, status rynku na żywo, trzy liczby, następny krok i oś dnia 00–24.
 import { Check, ChevronRight, Smartphone } from "lucide-react";
+import { motion } from "framer-motion";
 import { fmtMoney, fmtR, marketStatus } from "@/lib/dayFlow";
 import { hhmmOf, sessionOfMinute } from "@/lib/daySessions";
 import { toneColor } from "./parts";
+import { CountUp, useEnterMotion } from "@/components/motion/dayMotion";
 
 const pct = (minutes) => `${((Math.max(0, Math.min(1440, minutes)) / 1440) * 100).toFixed(2)}%`;
 const onAxis = (minutes) => `calc(66px + (100% - 66px) * ${Math.max(0, Math.min(1440, minutes)) / 1440})`;
 
 export default function DayHero({ dateLabel, isToday, nowMin, sessions, selectedIds, views, stats, limit, discipline, news, next, onNext, onWork }) {
+  const enter = useEnterMotion();
   const status = marketStatus({ minutes: nowMin, sessions, news, isToday });
   // Kropka trafia na tor sesji, w której było wejście (najpierw wybrane sesje, potem dowolna).
   const laneOf = (m) =>
@@ -15,40 +18,42 @@ export default function DayHero({ dateLabel, isToday, nowMin, sessions, selected
     sessionOfMinute(sessions, m)?.id ||
     selectedIds[0] ||
     "london";
-  const dots = views.filter((v) => v.minutes != null).map((v) => ({ ...v, lane: laneOf(v.minutes) }));
+  const dots = views.filter((v) => v.minutes != null).map((v, i) => ({ ...v, lane: laneOf(v.minutes), order: i }));
   return (
-    <section className="hero" aria-label="Dziś">
+    <motion.section className="hero" aria-label="Dziś" variants={enter.itemGroup}>
       <div className="htop">
-        <div>
+        <motion.div variants={enter.item}>
           <div className="hdate">{dateLabel}</div>
           <div className={`hstat${status.tone === "warn" ? " warn" : ""}`}>
             <span className={`ldot${status.tone === "warn" ? " warn" : status.tone === "live" ? "" : " off"}`} />
             <span>{status.parts.map((p, i) => (p.strong ? <b key={i}>{p.text}</b> : <span key={i}>{p.text}</span>))}</span>
           </div>
-        </div>
+        </motion.div>
         <div className="hnums">
-          <div>
+          <motion.div variants={enter.item}>
             <span className="l">Wynik dziś</span>
-            <b className={stats.net >= 0 ? "pos" : "neg"}>{stats.closed ? fmtMoney(stats.net) : "$0"}</b>
+            <b className={stats.net >= 0 ? "pos" : "neg"}>{stats.closed ? <CountUp value={stats.net} format={fmtMoney} /> : "$0"}</b>
             <small>{stats.rCount ? fmtR(stats.r) : "—"}</small>
-          </div>
-          <div>
+          </motion.div>
+          <motion.div variants={enter.item}>
             <span className="l">Transakcje</span>
             <b>
-              {stats.n}
+              <CountUp value={stats.n} />
               <em> / {limit}</em>
             </b>
             <small>{stats.n >= limit ? "limit osiągnięty" : `zostało ${limit - stats.n}`}</small>
-          </div>
-          <div>
+          </motion.div>
+          <motion.div variants={enter.item}>
             <span className="l">Dyscyplina</span>
-            <b style={{ color: toneColor(discipline.score) }}>{discipline.score}%</b>
+            <b style={{ color: toneColor(discipline.score) }}>
+              <CountUp value={discipline.score} />%
+            </b>
             <small>
               {discipline.done} z {discipline.total} zasad
             </small>
-          </div>
+          </motion.div>
         </div>
-        <div className="hcta">
+        <motion.div className="hcta" variants={enter.item}>
           <span>Następny krok</span>
           <button type="button" className={`btn${next.disabled ? "" : " pri"}`} disabled={next.disabled} onClick={() => onNext(next.action)}>
             {next.disabled ? <Check className="ico" style={{ color: "var(--win)" }} /> : null}
@@ -59,10 +64,10 @@ export default function DayHero({ dateLabel, isToday, nowMin, sessions, selected
             <Smartphone className="ico" />
             Tryb w pracy / skupienia
           </button>
-        </div>
+        </motion.div>
       </div>
 
-      <div className="tl">
+      <motion.div className="tl" variants={enter.item}>
         {isToday ? (
           <div className="now" style={{ left: onAxis(nowMin) }}>
             <b>{hhmmOf(nowMin)}</b>
@@ -90,7 +95,7 @@ export default function DayHero({ dateLabel, isToday, nowMin, sessions, selected
                   <span
                     key={v.id}
                     className={`tdot ${(v.net ?? 0) >= 0 ? "w" : "l"}`}
-                    style={{ left: pct(v.minutes) }}
+                    style={{ left: pct(v.minutes), "--i": v.order }}
                     title={`${v.time} ${v.symbol} ${v.dir === "L" ? "Long" : "Short"} ${fmtR(v.r)} (${fmtMoney(v.net)})`}
                   />
                 ))}
@@ -114,7 +119,7 @@ export default function DayHero({ dateLabel, isToday, nowMin, sessions, selected
             </span>
           ))}
         </div>
-      </div>
+      </motion.div>
       <div className="tlleg">
         <span>
           <i style={{ background: "color-mix(in srgb,var(--accent) 42%,transparent)", border: "1px solid var(--accent2)" }} />
@@ -142,6 +147,6 @@ export default function DayHero({ dateLabel, isToday, nowMin, sessions, selected
         </span>
         <span>Godziny polskie</span>
       </div>
-    </section>
+    </motion.section>
   );
 }

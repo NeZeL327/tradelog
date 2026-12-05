@@ -42,7 +42,7 @@ export const chartSeriesProps = {
     return motionEnabled();
   },
   get animationDuration() {
-    return Math.round(400 * Math.max(motionScale(), 1));
+    return Math.round(700 * Math.max(motionScale(), 1));
   },
   animationEasing: "ease-out",
 };

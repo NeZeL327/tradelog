@@ -464,7 +464,7 @@ export default function Calculators() {
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
               <Input className="pl-8 h-8 text-xs" placeholder="Szukaj kalkulatora..." value={search} onChange={(e) => setSearch(e.target.value)} />
             </div>
-            <ul className="space-y-1">
+            <ul className="space-y-1 motion-stagger">
               {mine.map((item) => (
                 <li key={item.id}>
                   <div className={cn("flex items-center gap-1 rounded-lg px-1", selectedId === item.id && "bg-primary/10")}>
@@ -489,7 +489,7 @@ export default function Calculators() {
           </div>
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-2">Domyślne kalkulatory</p>
-            <ul className="space-y-1">
+            <ul className="space-y-1 motion-stagger">
               {defaults.map((item) => (
                 <li key={item.id}>
                   <button

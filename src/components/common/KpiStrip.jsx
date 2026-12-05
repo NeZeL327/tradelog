@@ -12,13 +12,13 @@ const EMPTY = "—";
  */
 export default function KpiStrip({ items, columns = "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5", className }) {
   return (
-    <div className={cn("grid gap-3", columns, className)}>
+    <div className={cn("grid gap-3 motion-stagger", columns, className)}>
       {items.map((item) => {
         const value = item.value == null || item.value === "" ? EMPTY : String(item.value);
         return (
           <div
             key={item.key}
-            className="min-w-0 rounded-[16px] border border-ds-line bg-ds-s2 px-4 py-3.5"
+            className="motion-lift min-w-0 rounded-[16px] border border-ds-line bg-ds-s2 px-4 py-3.5"
             title={item.title || [item.label, value, item.hint].filter(Boolean).join(" — ")}
           >
             <p className="type-section mb-2 break-words">{item.label}</p>

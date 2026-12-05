@@ -42,7 +42,9 @@
 .dz .step .num{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:grid;place-items:center;font-weight:700;font-size:12.5px;border:1.5px solid var(--line2);color:var(--mute)}
 .dz .step .t{font-weight:600;font-size:13.5px}
 .dz .step .s{font-size:11.5px;color:var(--mute);white-space:nowrap}
-.dz .step.on{background:var(--panel2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent)}
+/* tło aktywnego kroku rysuje .step-hl (przesuwa się między krokami — sekcja animacji na końcu pliku) */
+.dz .step-hl{position:absolute;inset:0;border-radius:10px;background:var(--panel2);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent);z-index:0;pointer-events:none}
+.dz .step>.num,.dz .step>div{position:relative;z-index:1}
 .dz .step.on .num{border-color:var(--accent);color:var(--accentfg);background:var(--accent)}
 .dz .step.done .num{border-color:var(--win);color:var(--win);background:var(--winbg)}
 .dz .step.lock{flex:0 0 auto;min-width:0}
@@ -847,3 +849,156 @@ html .dz-work.wf-root.is-alert[role="dialog"],html.dark .dz-work.wf-root.is-aler
 @media (hover:hover){.dz .chk .sorti .ci{cursor:grab}.dz .sortl.is-dragging .ci{cursor:grabbing}}
 @media (hover:none){.dz .sorth{opacity:.8}}
 .dz .pedit-list .prow{grid-template-columns:20px minmax(0,1fr) auto}
+
+/* ------------------------------------------------------------------ animacje (Etap 1)
+   TEMPO: zmienne --dz-* poniżej (sekundy). Mnożone przez --motion-scale z index.css
+   (tryb animacji full/subtle/off). "Ogranicz ruch" w systemie wyłącza je globalnie (index.css).
+   Animacje JS (wejście, liczby, łuk, krok) — stałe w src/components/motion/dayMotion.jsx. */
+.dz{
+  --dz-ease:cubic-bezier(.22,1,.36,1); --dz-ease-pop:cubic-bezier(.34,1.56,.64,1);
+  --dz-bar-dur:.7s; --dz-bar-delay:.35s; --dz-bar-step:.08s;
+  --dz-dot-dur:.4s; --dz-dot-delay:.45s; --dz-dot-step:.07s;
+  --dz-heat-dur:.35s; --dz-heat-delay:.3s; --dz-heat-step:.01s;
+  --dz-pop-dur:.35s; --dz-pop-delay:.2s;
+  --dz-hover-dur:.2s; --dz-now-pulse:2.4s;
+}
+/* paski postępu: rosną od lewej (scaleX, bez zmiany szerokości w layoucie), kolejne co --dz-bar-step */
+.dz .grp .bar i,.dz .lim .bar i,.dz .meter .bar i{transform-origin:left center;
+  animation:dzBarIn calc(var(--dz-bar-dur) * var(--motion-scale,1)) var(--dz-ease) both;
+  animation-delay:calc((var(--dz-bar-delay) + var(--i,0) * var(--dz-bar-step)) * var(--motion-scale,1))}
+.dz .meter .bar i{--dz-bar-delay:.1s}
+.dz .livegrid .meter:nth-child(2) .bar i{--i:1} .dz .livegrid .meter:nth-child(3) .bar i{--i:2}
+@keyframes dzBarIn{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+/* oś 00–24: kropki transakcji wskakują po kolei, znacznik "teraz" lekko pulsuje (opacity poświaty) */
+.dz .tl .tdot{animation:dzDotIn calc(var(--dz-dot-dur) * var(--motion-scale,1)) var(--dz-ease-pop) both;
+  animation-delay:calc((var(--dz-dot-delay) + var(--i,0) * var(--dz-dot-step)) * var(--motion-scale,1))}
+@keyframes dzDotIn{from{transform:translate(-50%,-50%) scale(0)}to{transform:translate(-50%,-50%) scale(1)}}
+.dz .tl .now::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;
+  box-shadow:0 0 14px 3px color-mix(in srgb,var(--fg) 45%,transparent);animation:dzNowPulse var(--dz-now-pulse) ease-in-out infinite}
+@keyframes dzNowPulse{0%,100%{opacity:0}50%{opacity:1}}
+/* mapa postępu 12 tyg.: komórki wchodzą falą (tydzień po tygodniu) */
+.dz .heat i{animation:dzHeatIn calc(var(--dz-heat-dur) * var(--motion-scale,1)) var(--dz-ease) both;
+  animation-delay:calc((var(--dz-heat-delay) + var(--i,0) * var(--dz-heat-step)) * var(--motion-scale,1))}
+@keyframes dzHeatIn{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
+/* stepper: ukończony krok — delikatny "pop" ikonki */
+.dz .step.done .num{animation:dzStepPop calc(var(--dz-pop-dur) * var(--motion-scale,1)) var(--dz-ease-pop) both;
+  animation-delay:calc(var(--dz-pop-delay) * var(--motion-scale,1))}
+@keyframes dzStepPop{from{transform:scale(.8)}to{transform:scale(1)}}
+/* panele: uniesienie o 2px + jaśniejszy obrys (translate nie koliduje z transformacjami wejścia) */
+@media (hover:hover){
+  .dz .dz-grid .card,.dz .hero{transition:translate var(--dz-hover-dur) ease,border-color var(--dz-hover-dur) ease}
+  .dz .dz-grid .card:hover,.dz .hero:hover{translate:0 calc(-2px * min(var(--motion-scale,1),1));border-color:color-mix(in srgb,var(--line2) 70%,var(--fg) 30%)}
+}
+
+/* ------------------------------------------------------------------ animacje (Etap 2: reszta strony "Dzień")
+   Wejście przez `translate` + opacity z fill-mode backwards: po animacji nie zostaje żaden transform. */
+.dz{--dz-card-dur:.4s; --dz-card-step:.05s; --dz-row-dur:.3s; --dz-curve-dur:.9s; --dz-cal-step:.012s}
+@keyframes dzCardIn{from{opacity:0;translate:0 10px}to{opacity:1;translate:0 0}}
+@keyframes dzRowIn{from{opacity:0;translate:0 -6px}to{opacity:1;translate:0 0}}
+@keyframes dzFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes dzCurveDraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+/* zmiana kroku Plan/Handel/Import/Przegląd: karty nowego kroku wchodzą po kolei */
+.dz .dz-col>.dz-col>.card,.dz .dz-col>.dz-col>.livegrid>.card,.dz .dz-col>.dz-col>.two>.card{
+  animation:dzCardIn calc(var(--dz-card-dur) * var(--motion-scale,1)) var(--dz-ease) backwards;
+  animation-delay:calc(var(--n,0) * var(--dz-card-step) * var(--motion-scale,1))}
+.dz .dz-col>.dz-col>:nth-child(2),.dz .livegrid>:nth-child(2){--n:1}
+.dz .dz-col>.dz-col>:nth-child(3),.dz .livegrid>:nth-child(3){--n:2}
+.dz .dz-col>.dz-col>:nth-child(4){--n:3} .dz .dz-col>.dz-col>:nth-child(5){--n:4} .dz .dz-col>.dz-col>:nth-child(n+6){--n:5}
+/* nowe wpisy, notatki, komunikaty: krótkie wsunięcie */
+.dz .notes>*,.dz .elist>*,.dz .closedbar,.dz .alert{animation:dzRowIn calc(var(--dz-row-dur) * var(--motion-scale,1)) var(--dz-ease) backwards}
+/* odznaki: wchodzą po kolei, hover lekko powiększa medal */
+.dz .badges>.bdg{animation:dzCardIn calc(var(--dz-card-dur) * var(--motion-scale,1)) var(--dz-ease) backwards;
+  animation-delay:calc((.35s + var(--n,0) * var(--dz-card-step)) * var(--motion-scale,1))}
+.dz .badges>.bdg:nth-child(2){--n:1} .dz .badges>.bdg:nth-child(3){--n:2} .dz .badges>.bdg:nth-child(4){--n:3}
+.dz .badges>.bdg:nth-child(5){--n:4} .dz .badges>.bdg:nth-child(n+6){--n:5}
+.dz .bdg svg{transition:scale var(--dz-hover-dur) var(--dz-ease-pop)}
+@media (hover:hover){.dz .bdg:hover svg{scale:calc(1 + .06 * min(var(--motion-scale,1),1))}}
+/* krzywa dnia: linia się rysuje, wypełnienie wchodzi */
+.dz .chart .dzc-line,.dz-pv .chart .dzc-line{stroke-dasharray:1;animation:dzCurveDraw calc(var(--dz-curve-dur) * var(--motion-scale,1)) var(--dz-ease) backwards}
+.dz .chart .dzc-area,.dz-pv .chart .dzc-area{animation:dzFadeIn calc(var(--dz-curve-dur) * var(--motion-scale,1)) ease-out backwards}
+/* Dziennik dni: podsumowanie, kalendarz falą, karty dni po kolei */
+.dz .jsum>div{animation:dzCardIn calc(var(--dz-card-dur) * var(--motion-scale,1)) var(--dz-ease) backwards}
+.dz .jsum>div:nth-child(2){animation-delay:calc(.05s * var(--motion-scale,1))} .dz .jsum>div:nth-child(3){animation-delay:calc(.1s * var(--motion-scale,1))}
+.dz .jsum>div:nth-child(4){animation-delay:calc(.15s * var(--motion-scale,1))} .dz .jsum>div:nth-child(n+5){animation-delay:calc(.2s * var(--motion-scale,1))}
+.dz .mgrid>.cd,.dz .mgrid>.cwk{animation:dzFadeIn calc(var(--dz-row-dur) * var(--motion-scale,1)) ease-out backwards}
+.dz .mgrid>:nth-child(9){animation-delay:calc(1 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(10){animation-delay:calc(2 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(11){animation-delay:calc(3 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(12){animation-delay:calc(4 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(13){animation-delay:calc(5 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(14){animation-delay:calc(6 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(15){animation-delay:calc(7 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(16){animation-delay:calc(8 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(17){animation-delay:calc(9 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(18){animation-delay:calc(10 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(19){animation-delay:calc(11 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(20){animation-delay:calc(12 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(21){animation-delay:calc(13 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(22){animation-delay:calc(14 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(23){animation-delay:calc(15 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(24){animation-delay:calc(16 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(25){animation-delay:calc(17 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(26){animation-delay:calc(18 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(27){animation-delay:calc(19 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(28){animation-delay:calc(20 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(29){animation-delay:calc(21 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(30){animation-delay:calc(22 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(31){animation-delay:calc(23 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(32){animation-delay:calc(24 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(33){animation-delay:calc(25 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(34){animation-delay:calc(26 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(35){animation-delay:calc(27 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(36){animation-delay:calc(28 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(37){animation-delay:calc(29 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(38){animation-delay:calc(30 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(39){animation-delay:calc(31 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(40){animation-delay:calc(32 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(41){animation-delay:calc(33 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(42){animation-delay:calc(34 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(43){animation-delay:calc(35 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(44){animation-delay:calc(36 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(45){animation-delay:calc(37 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(46){animation-delay:calc(38 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(47){animation-delay:calc(39 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(48){animation-delay:calc(40 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(49){animation-delay:calc(41 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(50){animation-delay:calc(42 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(51){animation-delay:calc(43 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(52){animation-delay:calc(44 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(53){animation-delay:calc(45 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(54){animation-delay:calc(46 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(55){animation-delay:calc(47 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(56){animation-delay:calc(48 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(57){animation-delay:calc(49 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(58){animation-delay:calc(50 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(59){animation-delay:calc(51 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(60){animation-delay:calc(52 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(61){animation-delay:calc(53 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(62){animation-delay:calc(54 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(63){animation-delay:calc(55 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .mgrid>:nth-child(64){animation-delay:calc(56 * var(--dz-cal-step) * var(--motion-scale,1))}
+.dz .jlist>.jday{animation:dzCardIn calc(var(--dz-card-dur) * var(--motion-scale,1)) var(--dz-ease) backwards}
+.dz .jlist>.jday:nth-child(2){animation-delay:calc(.05s * var(--motion-scale,1))} .dz .jlist>.jday:nth-child(3){animation-delay:calc(.1s * var(--motion-scale,1))}
+.dz .jlist>.jday:nth-child(4){animation-delay:calc(.15s * var(--motion-scale,1))} .dz .jlist>.jday:nth-child(n+5){animation-delay:calc(.2s * var(--motion-scale,1))}
+@media (hover:hover){
+  .dz .jlist>.jday{transition:box-shadow .3s,translate var(--dz-hover-dur) ease,border-color var(--dz-hover-dur) ease}
+  .dz .jlist>.jday:hover{translate:0 calc(-2px * min(var(--motion-scale,1),1));border-color:color-mix(in srgb,var(--line2) 70%,var(--fg) 30%)}
+}
+/* Tryb w pracy (telefon): lekkie wejście bez rozmycia */
+.dz-work{animation:dzFadeIn calc(.2s * var(--motion-scale,1)) ease-out backwards}
+.dz-work .wf-col>*{animation:dzCardIn calc(var(--dz-card-dur) * var(--motion-scale,1)) var(--dz-ease) backwards}
+.dz-work .wf-col>:nth-child(2){animation-delay:calc(.05s * var(--motion-scale,1))} .dz-work .wf-col>:nth-child(3){animation-delay:calc(.1s * var(--motion-scale,1))}
+.dz-work .wf-col>:nth-child(n+4){animation-delay:calc(.15s * var(--motion-scale,1))}
+/* karta dnia eksportowana do PNG (html-to-image) — bez animacji, żeby zrzut nie złapał klatki pośredniej */
+.dz .dcard .dzc-line,.dz .dcard .dzc-area{animation:none}
+/* ------------------------------------------------------------------ animacje (Etap 3: wzorzec wideo)
+   Wyostrzanie z rozmycia tylko na komputerze; paski z jasną krawędzią po wypełnieniu. */
+@media (hover:hover) and (pointer:fine) and (min-width:761px){
+  @keyframes dzCardIn{from{opacity:0;translate:0 12px;filter:blur(5px)}to{opacity:1;translate:0 0;filter:blur(0)}}
+  @keyframes dzRowIn{from{opacity:0;translate:0 -6px;filter:blur(4px)}to{opacity:1;translate:0 0;filter:blur(0)}}
+}
+.dz .grp .bar i,.dz .lim .bar i,.dz .meter .bar i{position:relative;overflow:hidden}
+.dz .grp .bar i::after,.dz .lim .bar i::after,.dz .meter .bar i::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.38) 50%,transparent 100%);translate:-100% 0;
+  animation:bar-shine calc(.9s * var(--motion-scale,1)) var(--dz-ease) both;
+  animation-delay:calc((var(--dz-bar-delay) + var(--dz-bar-dur) + var(--i,0) * var(--dz-bar-step)) * var(--motion-scale,1))}

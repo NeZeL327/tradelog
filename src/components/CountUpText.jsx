@@ -29,6 +29,7 @@ export default function CountUpText({ text, countUp = true }) {
   const textRef = useRef(text);
   const mountedRef = useRef(false);
   const [swapKey, setSwapKey] = useState(0);
+  const [phase, setPhase] = useState("idle");
   textRef.current = text;
 
   useEffect(() => {
@@ -42,10 +43,12 @@ export default function CountUpText({ text, countUp = true }) {
     const after = original.slice(match.index + match[0].trim().length);
     const start = performance.now();
     const duration = 550 * scale;
+    setPhase("roll");
     let frame = requestAnimationFrame(function step(now) {
       const progress = Math.min(1, (now - start) / duration);
       if (progress >= 1 || textRef.current !== original) {
         setShown(textRef.current);
+        setPhase("done");
         return;
       }
       const eased = 1 - (1 - progress) ** 3;
@@ -64,5 +67,7 @@ export default function CountUpText({ text, countUp = true }) {
     setSwapKey((key) => key + 1);
   }, [text]);
 
-  return swapKey ? <span key={swapKey} className="motion-value-swap">{shown}</span> : shown;
+  if (swapKey) return <span key={swapKey} className="motion-value-swap">{shown}</span>;
+  // Odliczanie: liczba lekko rozmyta, na końcu "ląduje" (CSS .motion-num, jak na wzorcu wideo).
+  return phase === "idle" ? shown : <span className="motion-num" data-phase={phase}>{shown}</span>;
 }

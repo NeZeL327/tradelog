@@ -78,6 +78,14 @@ export default function SafeImage({
 
   return (
     <img
+      // Wyostrzanie po wczytaniu (CSS img[data-safe-img]); obrazek z pamięci podręcznej oznaczany od razu.
+      ref={(el) => {
+        if (el && el.complete && el.naturalWidth) el.dataset.loaded = "1";
+      }}
+      data-safe-img=""
+      onLoad={(e) => {
+        e.currentTarget.dataset.loaded = "1";
+      }}
       src={shown}
       alt={alt}
       className={className}

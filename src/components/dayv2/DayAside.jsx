@@ -1,11 +1,13 @@
 // Prawy panel: wynik za dyscyplinę, postęp (mapa ciepła, seria), odznaki, limity konta, "Twój plan".
 import { Flame } from "lucide-react";
+import { motion } from "framer-motion";
 import { MOODS, effectiveTradeLimit, fmtMoney, isLimitLowered, moodLevel, riskPercent, dailyStopPercent, scoreHeadline } from "@/lib/dayFlow";
 import { selectedSessionIds, sessionsSummary } from "@/lib/daySessions";
 import { guardTone, lossWordKey } from "@/lib/propRules";
 import { sessionPlanOf } from "@/lib/sessionPlans";
 import { useLanguage } from "@/components/LanguageProvider";
 import { Medal, ScoreRing } from "./parts";
+import { CountUp, useEnterMotion } from "@/components/motion/dayMotion";
 
 const DAY_LABELS = ["Pn", "", "Śr", "", "Pt"];
 
@@ -26,6 +28,7 @@ function guardMessage(guard, t) {
 
 export default function DayAside({ doc, promise, discipline, heat, streak, avg30, badges, newBadgeKey, account, balance, stats, guard, sessions, pairs, activeSessionId }) {
   const { t } = useLanguage();
+  const enter = useEnterMotion();
   const groups = [
     ["Przygotowanie", discipline.prep],
     ["Handel", discipline.trade],
@@ -51,20 +54,20 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
   const promiseRule = doc?.promise?.acknowledged ? promise?.rule : null;
 
   return (
-    <aside className="dz-aside" aria-label="Podsumowanie dnia">
-      <div className="card">
+    <motion.aside className="dz-aside" aria-label="Podsumowanie dnia" variants={enter.group}>
+      <motion.div className="card" variants={enter.item}>
         <div className="lab" style={{ marginBottom: 12 }}>
           Wynik dnia za dyscyplinę
         </div>
         <div className="dz-ring">
-          <ScoreRing score={discipline.score} />
+          <ScoreRing score={discipline.score} animated />
           <div className="t">
             <b>{scoreHeadline(discipline.score)}</b>
             {discipline.done} z {discipline.total} zasad spełnionych
           </div>
         </div>
         <div className="groups">
-          {groups.map(([name, g]) => (
+          {groups.map(([name, g], gi) => (
             <div className="grp" key={name}>
               <div className="row">
                 <span>{name}</span>
@@ -73,14 +76,14 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
                 </span>
               </div>
               <div className="bar">
-                <i style={{ width: `${(g.done / g.total) * 100}%`, ...(g.done === g.total ? { background: "var(--win)" } : null) }} />
+                <i style={{ width: `${(g.done / g.total) * 100}%`, "--i": gi, ...(g.done === g.total ? { background: "var(--win)" } : null) }} />
               </div>
             </div>
           ))}
         </div>
-      </div>
+      </motion.div>
 
-      <div className="card">
+      <motion.div className="card" variants={enter.item}>
         <div className="mbar">
           <span className="lab">Postęp</span>
           <span className="mono" style={{ fontSize: 12, color: "var(--mute)" }}>
@@ -89,7 +92,7 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
         </div>
         <div className="heat" role="img" aria-label="Mapa zamkniętych dni z ostatnich 12 tygodni">
           {DAY_LABELS.map((label, d) => (
-            <HeatRow key={d} label={label} cells={heat.filter((c) => c.day === d)} />
+            <HeatRow key={d} row={d} label={label} cells={heat.filter((c) => c.day === d)} />
           ))}
         </div>
         <div className="legend">
@@ -102,18 +105,18 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
           <div>
             <b>
               <Flame className="ico" style={{ color: "var(--warn)" }} />
-              {streak} {streak === 1 ? "dzień" : "dni"}
+              <CountUp value={streak} /> {streak === 1 ? "dzień" : "dni"}
             </b>
             <span>Seria zamkniętych dni</span>
           </div>
           <div>
-            <b>{avg30 == null ? "—" : `${avg30}%`}</b>
+            <b>{avg30 == null ? "—" : <CountUp value={avg30} format={(v) => `${Math.round(v)}%`} />}</b>
             <span>Średni wynik, 30 dni</span>
           </div>
         </div>
-      </div>
+      </motion.div>
 
-      <div className="card">
+      <motion.div className="card" variants={enter.item}>
         <div className="mbar">
           <span className="lab">Odznaki</span>
           <span className="mono" style={{ fontSize: 12, color: "var(--mute)" }}>
@@ -140,9 +143,9 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
             </div>
           ))}
         </div>
-      </div>
+      </motion.div>
 
-      <div className="card">
+      <motion.div className="card" variants={enter.item}>
         <div className="lab" style={{ marginBottom: 12 }}>
           Limity konta
         </div>
@@ -153,7 +156,7 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
               <b>{stopMoney == null ? "—" : `${fmtMoney(Math.max(0, stopMoney - used), { sign: false })} wolne`}</b>
             </div>
             <div className="bar">
-              <i style={{ width: `${stopMoney ? Math.min(100, (used / stopMoney) * 100) : 0}%`, background: "var(--warn)" }} />
+              <i style={{ width: `${stopMoney ? Math.min(100, (used / stopMoney) * 100) : 0}%`, background: "var(--warn)", "--i": 0 }} />
             </div>
           </div>
           {guard?.daily ? (
@@ -165,7 +168,7 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
                 <b>{fmtMoney(guard.daily.left, { sign: false })}</b>
               </div>
               <div className="bar">
-                <i style={{ width: `${Math.min(100, guard.daily.ratio * 100)}%`, background: "var(--loss)" }} />
+                <i style={{ width: `${Math.min(100, guard.daily.ratio * 100)}%`, background: "var(--loss)", "--i": 1 }} />
               </div>
             </div>
           ) : (
@@ -183,7 +186,7 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
                 <b>{fmtMoney(guard.total.left, { sign: false })}</b>
               </div>
               <div className="bar">
-                <i style={{ width: `${Math.min(100, guard.total.ratio * 100)}%`, background: "var(--loss)" }} />
+                <i style={{ width: `${Math.min(100, guard.total.ratio * 100)}%`, background: "var(--loss)", "--i": 2 }} />
               </div>
             </div>
           ) : null}
@@ -197,9 +200,9 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
             <b>{oneR == null ? "—" : fmtMoney(oneR, { sign: false })}</b>
           </div>
         </div>
-      </div>
+      </motion.div>
 
-      <div className="card">
+      <motion.div className="card" variants={enter.item}>
         <div className="lab" style={{ marginBottom: 10 }}>
           Twój plan
         </div>
@@ -246,18 +249,19 @@ export default function DayAside({ doc, promise, discipline, heat, streak, avg30
             </div>
           ) : null}
         </div>
-      </div>
-    </aside>
+      </motion.div>
+    </motion.aside>
   );
 }
 
-function HeatRow({ label, cells }) {
+function HeatRow({ label, cells, row }) {
   return (
     <>
       <span>{label}</span>
-      {cells.map((c) => (
+      {cells.map((c, col) => (
         <i
           key={c.dateIso}
+          style={{ "--i": col * 5 + row }}
           className={[c.kind === "fut" ? "fut" : "", c.kind === "now" ? "now" : "", c.level ? `l${c.level}` : ""].filter(Boolean).join(" ")}
           title={`${c.dateIso}${c.level ? "" : c.kind === "past" ? " · niezamknięty" : ""}`}
         />

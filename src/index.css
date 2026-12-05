@@ -3846,3 +3846,192 @@ main.dash-scr[data-scrolled="true"] {
 .prop-true__group { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--ds-text) 7%, transparent); }
 .prop-true__note { grid-column: 1 / -1; font-size: 11px; color: var(--ds-text3); }
 
+
+/* ===== ETAP G4 — wszystkie strony aplikacji: wspólne wejście. Wyłączenie: tryb "off" / ogranicz ruch. =====
+   TEMPO: --page-rise-dur, --page-rise-step poniżej. Tylko opacity + `translate` z fill-mode backwards,
+   więc po animacji nie zostaje żaden transform (nie psuje sticky/fixed ani układu tabel).
+   Strona "Dzień" (.dz) ma własne animacje — tu jest pominięta.
+   :where() = zerowa specyficzność: istniejące animacje (G1–G3, motion-*) zawsze mają pierwszeństwo. */
+:root {
+  --page-rise-dur: calc(380ms * var(--motion-scale));
+  --page-rise-step: calc(50ms * var(--motion-scale));
+}
+@keyframes page-rise {
+  from { opacity: 0; translate: 0 10px; }
+  to { opacity: 1; translate: 0 0; }
+}
+/* Sekcje strony wchodzą po kolei. Większość stron ma korzeń → jedno opakowanie → sekcje,
+   więc schodzimy przez pojedyncze opakowania (maks. 3 poziomy) do pierwszego poziomu z kilkoma dziećmi. */
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:not(:only-child)),
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:only-child) > :where(:not(:only-child)),
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:only-child) > :where(:only-child) > :where(:not(:only-child)) {
+  animation: page-rise var(--page-rise-dur) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:not(:only-child):nth-child(2)),
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:only-child) > :where(:not(:only-child):nth-child(2)),
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:only-child) > :where(:only-child) > :where(:not(:only-child):nth-child(2)) { animation-delay: calc(1 * var(--page-rise-step)); }
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:not(:only-child):nth-child(3)),
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:only-child) > :where(:not(:only-child):nth-child(3)),
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:only-child) > :where(:only-child) > :where(:not(:only-child):nth-child(3)) { animation-delay: calc(2 * var(--page-rise-step)); }
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:not(:only-child):nth-child(4)),
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:only-child) > :where(:not(:only-child):nth-child(4)),
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:only-child) > :where(:only-child) > :where(:not(:only-child):nth-child(4)) { animation-delay: calc(3 * var(--page-rise-step)); }
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:not(:only-child):nth-child(5)),
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:only-child) > :where(:not(:only-child):nth-child(5)),
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:only-child) > :where(:only-child) > :where(:not(:only-child):nth-child(5)) { animation-delay: calc(4 * var(--page-rise-step)); }
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:not(:only-child):nth-child(n + 6)),
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:only-child) > :where(:not(:only-child):nth-child(n + 6)),
+:where(.app-content-pad > :first-child:not(.dz)) > :where(:only-child) > :where(:only-child) > :where(:not(:only-child):nth-child(n + 6)) { animation-delay: calc(5 * var(--page-rise-step)); }
+/* Przełączenie zakładki: nowa treść łagodnie się pojawia. */
+:where([role="tabpanel"][data-state="active"]) {
+  animation: page-rise calc(260ms * var(--motion-scale)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+/* Paski postępu (ui/progress): wsuwają się od zera do wartości przy pojawieniu. */
+@keyframes progress-fill {
+  from { translate: -100% 0; }
+  to { translate: 0 0; }
+}
+:where([role="progressbar"] > [data-state]) {
+  animation: progress-fill calc(700ms * var(--motion-scale)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(150ms * var(--motion-scale));
+}
+
+/* ===== ETAP G5 — wspólne klasy ruchu dla kafelków, list i tabel (użycie: className). =====
+   .motion-stagger  — dzieci kontenera wchodzą po kolei (opacity + translate, maks. 8 kroków po --stagger-step).
+   .motion-lift     — hover: uniesienie 2px + jaśniejszy obrys (translate, bez zmiany układu).
+   .motion-rows     — wiersze tabeli (tbody) pojawiają się falą (tylko opacity, kolumny bez zmian).
+   TEMPO: --stagger-step i --page-rise-dur (blok G4). */
+:root { --stagger-step: calc(40ms * var(--motion-scale)); }
+.motion-stagger > * {
+  animation: page-rise var(--page-rise-dur) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.motion-stagger > :nth-child(2) { animation-delay: calc(1 * var(--stagger-step)); }
+.motion-stagger > :nth-child(3) { animation-delay: calc(2 * var(--stagger-step)); }
+.motion-stagger > :nth-child(4) { animation-delay: calc(3 * var(--stagger-step)); }
+.motion-stagger > :nth-child(5) { animation-delay: calc(4 * var(--stagger-step)); }
+.motion-stagger > :nth-child(6) { animation-delay: calc(5 * var(--stagger-step)); }
+.motion-stagger > :nth-child(7) { animation-delay: calc(6 * var(--stagger-step)); }
+.motion-stagger > :nth-child(n + 8) { animation-delay: calc(7 * var(--stagger-step)); }
+.motion-lift.motion-lift {
+  transition-property: translate, border-color, background-color, color, opacity, box-shadow;
+  transition-duration: calc(200ms * var(--motion-scale));
+  transition-timing-function: var(--motion-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .motion-lift.motion-lift:hover {
+    translate: 0 calc(-2px * min(var(--motion-scale), 1));
+    --ds-line: var(--ds-frame);
+  }
+}
+.motion-rows > tr {
+  animation: motion-fade calc(260ms * var(--motion-scale)) var(--motion-ease) backwards;
+}
+.motion-rows > tr:nth-child(2) { animation-delay: calc(25ms * var(--motion-scale)); }
+.motion-rows > tr:nth-child(3) { animation-delay: calc(50ms * var(--motion-scale)); }
+.motion-rows > tr:nth-child(4) { animation-delay: calc(75ms * var(--motion-scale)); }
+.motion-rows > tr:nth-child(5) { animation-delay: calc(100ms * var(--motion-scale)); }
+.motion-rows > tr:nth-child(6) { animation-delay: calc(125ms * var(--motion-scale)); }
+.motion-rows > tr:nth-child(7) { animation-delay: calc(150ms * var(--motion-scale)); }
+.motion-rows > tr:nth-child(n + 8) { animation-delay: calc(175ms * var(--motion-scale)); }
+
+/* ===== ETAP G6 — ruch wg wzorca wideo (UI motion): wyostrzanie, "lądowanie" liczb, błysk pasków. =====
+   Wyłączenie: tryb "off" / ogranicz ruch (globalne reguły wyżej). Rozmycie tylko na komputerze
+   (mysz, szeroki ekran) — na telefonie zostaje samo wejście opacity + przesunięcie. */
+@media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+  /* Sekcje, kafelki, listy, zakładki: wyostrzają się z lekkiego rozmycia (fill backwards → po animacji bez filtra). */
+  @keyframes page-rise {
+    from { opacity: 0; translate: 0 12px; filter: blur(5px); }
+    to { opacity: 1; translate: 0 0; filter: blur(0); }
+  }
+}
+/* Liczby: w trakcie odliczania lekko rozmyte, na końcu "lądują" (krótki spadek na miejsce). */
+.motion-num { display: inline-block; font-variant-numeric: tabular-nums; }
+.motion-num[data-phase="roll"] { filter: blur(0.6px); opacity: 0.85; }
+.motion-num[data-phase="done"] {
+  animation: num-land calc(320ms * var(--motion-scale)) cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+@keyframes num-land {
+  from { translate: 0 -0.18em; filter: blur(1.2px); opacity: 0.7; }
+  to { translate: 0 0; filter: blur(0); opacity: 1; }
+}
+tspan.motion-num { display: inline; }
+tspan.motion-num[data-phase="done"] { animation-name: motion-fade; }
+/* Paski postępu: po wypełnieniu jednorazowo przebiega po nich jasna krawędź. */
+.motion-bar-grow,
+:where([role="progressbar"] > [data-state]) {
+  position: relative;
+  overflow: hidden;
+}
+.motion-bar-grow::after,
+:where([role="progressbar"] > [data-state])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.38) 50%, transparent 100%);
+  translate: -100% 0;
+  animation: bar-shine calc(900ms * var(--motion-scale)) cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(650ms * var(--motion-scale));
+}
+@keyframes bar-shine {
+  from { translate: -100% 0; }
+  to { translate: 100% 0; }
+}
+
+/* ===== ETAP G7 — okna i dymki jak karta z wzorca wideo: lekkie "wyskoczenie" z rozmycia (tylko komputer). ===== */
+@media (hover: hover) and (pointer: fine) and (min-width: 761px) {
+  [role="dialog"][class*="zoom-in-95"][data-state="open"],
+  [role="alertdialog"][class*="zoom-in-95"][data-state="open"] {
+    --tw-enter-scale: 0.94;
+    animation-name: enter, motion-unblur;
+    animation-duration: calc(240ms * var(--motion-scale));
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  [data-radix-popper-content-wrapper] > [class*="zoom-in-95"][data-state="open"] {
+    animation-name: enter, motion-unblur;
+  }
+}
+@keyframes motion-unblur {
+  from { filter: blur(6px); }
+  to { filter: blur(0); }
+}
+
+/* ===== ETAP G8 — mikroanimacje: przełączniki, zaznaczenia, zdjęcia, start aplikacji. =====
+   Wyłączenie: tryb "off" / ogranicz ruch. */
+/* Przełącznik: kciuk przeskakuje sprężyście (lekkie przestrzelenie). */
+[role="switch"] > [data-state] {
+  transition: transform calc(280ms * var(--motion-scale)) cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color calc(200ms * var(--motion-scale)) var(--motion-ease);
+}
+/* Pole wyboru: ptaszek "wskakuje" przy zaznaczeniu. */
+[role="checkbox"][data-state="checked"] svg,
+.dz .ci.on .bx,
+.dz .ses.on .sck {
+  animation: check-pop calc(280ms * var(--motion-scale)) cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+@keyframes check-pop {
+  from { scale: 0.5; opacity: 0.4; }
+  to { scale: 1; opacity: 1; }
+}
+/* Zdjęcia (SafeImage): pojawiają się i wyostrzają dopiero po wczytaniu. */
+img[data-safe-img] {
+  transition: opacity calc(350ms * var(--motion-scale)) var(--motion-ease),
+    filter calc(450ms * var(--motion-scale)) var(--motion-ease);
+}
+img[data-safe-img]:not([data-loaded]) {
+  opacity: 0;
+  filter: blur(8px);
+}
+/* Start aplikacji (raz — menu i pasek są stałe między stronami): ikony menu i elementy paska wchodzą po kolei. */
+.app-side-nav .dock-item,
+.app-topbar > * {
+  animation: page-rise calc(420ms * var(--motion-scale)) cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.app-side-nav .dock-item:nth-child(2), .app-topbar > :nth-child(2) { animation-delay: calc(30ms * var(--motion-scale)); }
+.app-side-nav .dock-item:nth-child(3), .app-topbar > :nth-child(3) { animation-delay: calc(60ms * var(--motion-scale)); }
+.app-side-nav .dock-item:nth-child(4) { animation-delay: calc(90ms * var(--motion-scale)); }
+.app-side-nav .dock-item:nth-child(5) { animation-delay: calc(120ms * var(--motion-scale)); }
+.app-side-nav .dock-item:nth-child(6) { animation-delay: calc(150ms * var(--motion-scale)); }
+.app-side-nav .dock-item:nth-child(7) { animation-delay: calc(180ms * var(--motion-scale)); }
+.app-side-nav .dock-item:nth-child(8) { animation-delay: calc(210ms * var(--motion-scale)); }
+.app-side-nav .dock-item:nth-child(n + 9) { animation-delay: calc(240ms * var(--motion-scale)); }

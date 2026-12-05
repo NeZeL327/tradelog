@@ -8,6 +8,7 @@ import { SESSION_WINDOWS, selectedSessionIds } from "@/lib/daySessions";
 import { tradeMistakes } from "@/lib/calendarAggregates";
 import { DayCurve, ScoreRing, toneColor } from "./parts";
 import { TradeTable } from "./StepImport";
+import { CountUp } from "@/components/motion/dayMotion";
 
 const FILTERS = [
   ["all", "Wszystkie"],
@@ -94,7 +95,7 @@ export default function DayJournal({ trades, plans, accountId, monthIso, onMonth
       <div className="jsum">
         <div>
           <span>Netto w miesiącu</span>
-          <b className={sum.net >= 0 ? "pos" : "neg"}>{sum.days ? fmtMoney(sum.net) : "—"}</b>
+          <b className={sum.net >= 0 ? "pos" : "neg"}>{sum.days ? <CountUp value={sum.net} format={fmtMoney} /> : "—"}</b>
           <small>{sum.rCount ? fmtR(sum.r) : "—"}</small>
         </div>
         <div>

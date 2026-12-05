@@ -124,7 +124,7 @@ function JournalTable({ trades, currentId, onSelect, t, dateFormat, showDate }) 
             <th className="py-1.5 font-medium text-right">Wynik</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="motion-rows">
           {trades.map((item) => {
             const active = sameId(item.id, currentId);
             const pl = getTradeRealizedPL(item);

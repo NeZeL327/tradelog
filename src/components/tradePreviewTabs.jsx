@@ -317,7 +317,7 @@ export function ExecutionsTab({ trade }) {
             <th className="py-2 font-medium text-right">P&L</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="motion-rows">
           {rows.map((row) => (
             <tr key={row.id} className="border-b border-border/50 last:border-0">
               <td className="py-2 pr-3">{row.kind}</td>
@@ -479,7 +479,7 @@ export function RunningPlTab({ trade }) {
               <th className="py-2 font-medium text-right">Skumulowany P&L</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="motion-rows">
             {points.map((point, idx) => (
               <tr key={`${point.idx}-${idx}`} className="border-b border-border/50 last:border-0">
                 <td className="py-2 pr-3 text-muted-foreground">{idx + 1}</td>

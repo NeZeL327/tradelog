@@ -28,7 +28,7 @@ export function TradeTable({ views, strategies, editable, onSetup, onRating }) {
           <th className="r">Dyscyplina</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody className="motion-rows">
         {views.map((v) => (
           <tr key={v.id}>
             <td className="mono">{v.time}</td>

@@ -8,6 +8,7 @@ import { format } from "date-fns";
 import { pl } from "date-fns/locale";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Eye, Lock, LockOpen, Trash2 } from "lucide-react";
+import { motion } from "framer-motion";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/lib/AuthContext";
 import { getStrategies, getTrades, getTradingAccounts, updateUser } from "@/lib/localStorage";
@@ -51,6 +52,7 @@ import DayJournal from "@/components/dayv2/DayJournal";
 import WorkMode from "@/components/dayv2/WorkMode";
 import DayPreview from "@/components/dayv2/DayPreview";
 import "@/components/dayv2/day.css";
+import { MOTION_EASE, MOTION_TIMING, useEnterMotion } from "@/components/motion/dayMotion";
 
 const SAVE_DELAY_MS = 800;
 const STEP_NAMES = ["Plan", "Handel", "Import", "Przegląd"];
@@ -59,6 +61,7 @@ const dateOf = (iso) => new Date(`${iso}T12:00:00`);
 
 export default function Day() {
   const { user, patchUser } = useAuth();
+  const enter = useEnterMotion();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -541,7 +544,8 @@ export default function Day() {
       ) : loading || !doc ? (
         <div className="empty">Wczytuję dzień…</div>
       ) : (
-        <>
+        // Wejście ze stopniowaniem: pasek "Dziś" → kroki → kolumna → panel boczny (tylko przy montowaniu).
+        <motion.div style={{ display: "contents" }} variants={enter.group} initial={enter.on ? "hidden" : false} animate="show">
           <DayHero
             dateLabel={dateLabel}
             isToday={isToday}
@@ -558,9 +562,17 @@ export default function Day() {
             onWork={() => setWorkOpen(true)}
           />
 
-          <div className="steps" role="tablist" aria-label="Etapy dnia">
+          <motion.div className="steps" role="tablist" aria-label="Etapy dnia" variants={enter.item} layoutScroll>
             {STEP_NAMES.map((name, i) => (
               <button key={name} type="button" role="tab" aria-selected={phase === i} className={`step${phase === i ? " on" : ""}${phase !== i && stepDone[i] ? " done" : ""}`} onClick={() => go(i)}>
+                {phase === i ? (
+                  <motion.span
+                    className="step-hl"
+                    layoutId="dz-step-hl"
+                    aria-hidden="true"
+                    transition={{ duration: MOTION_TIMING.stepHighlight * enter.scale, ease: MOTION_EASE }}
+                  />
+                ) : null}
                 <span className="num">{i + 1}</span>
                 <div>
                   <div className="t">{name}</div>
@@ -577,10 +589,10 @@ export default function Day() {
                 <div className="s">{closed ? "zamknięty" : "liczy się do serii"}</div>
               </div>
             </button>
-          </div>
+          </motion.div>
 
           <div className="dz-grid">
-            <div className="dz-col">
+            <motion.div className="dz-col" variants={enter.item}>
               {closed && !dirty ? (
                 <div className="closedbar" role="status">
                   <Lock className="ico" />
@@ -684,7 +696,7 @@ export default function Day() {
                   Poprzednia wersja strony
                 </Link>
               </div>
-            </div>
+            </motion.div>
             <DayAside
               doc={doc}
               promise={promise}
@@ -726,7 +738,7 @@ export default function Day() {
             onRemoveNote={removeNote}
             entryProps={entryProps}
           />
-        </>
+        </motion.div>
       )}
 
       <DayPreview

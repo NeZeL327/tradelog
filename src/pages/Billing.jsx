@@ -88,7 +88,7 @@ function ImportPreviewModal({ preview, onConfirm, onCancel, isImporting, FORMAT_
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="motion-rows">
                 {visibleRows.map((row, i) => (
                   <tr key={i} className="border-t border-ds-line">
                     {cols.map((c) => (

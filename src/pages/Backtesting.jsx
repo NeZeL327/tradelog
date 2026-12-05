@@ -899,7 +899,7 @@ export default function Backtesting() {
       </div>
 
       {/* Summary Cards — styl Dashboard (ocean-stat-card + ocean-ring) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
+      <div className="motion-stagger grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
         <Card className="ocean-stat-card transition-colors">
           <CardContent className="p-4 md:p-5">
             <div className="flex items-center justify-between gap-2 md:gap-3">
@@ -1028,7 +1028,7 @@ export default function Backtesting() {
           {btStrategies.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-6">{t("backtestBtStrategiesEmpty")}</p>
           ) : (
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="motion-stagger grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {btStrategies.map((s) => (
                 <li
                   key={s.id}
@@ -1166,7 +1166,7 @@ export default function Backtesting() {
                   <th className="text-right p-3 font-semibold w-[100px]">{t("actions")}</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="motion-rows">
                 {filteredEntries.map((row) => (
                   <tr
                     key={row.id}
@@ -1492,7 +1492,7 @@ export default function Backtesting() {
                           <th className="text-right p-3 font-semibold">{t("backtestColAmount")}</th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="motion-rows">
                         {strategyComparison.map((row) => (
                           <tr key={row.id} className="border-b border-ds-line hover:bg-ds-s3 transition-colors">
                             <td className="p-3 max-w-[200px] truncate font-medium text-foreground" title={row.name}>{row.name}</td>
@@ -1539,7 +1539,7 @@ export default function Backtesting() {
                               <th className="text-right p-2.5 font-medium">Σ R</th>
                             </tr>
                           </thead>
-                          <tbody>
+                          <tbody className="motion-rows">
                             {grp.rows.map((r) => (
                               <tr key={r.key} className="border-b border-ds-line hover:bg-ds-s3">
                                 <td className="p-2.5 font-medium text-foreground truncate max-w-[140px]" title={r.key}>{r.key}</td>
@@ -1581,7 +1581,7 @@ export default function Backtesting() {
                             <th className="text-right p-2.5 font-medium">Σ R</th>
                           </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="motion-rows">
                           {tagStats.confluences.map((r) => (
                             <tr key={r.key} className="border-b border-ds-line hover:bg-ds-s3">
                               <td className="p-2.5 font-medium text-foreground truncate max-w-[160px]" title={r.key}>{r.key}</td>
@@ -1619,7 +1619,7 @@ export default function Backtesting() {
                             <th className="text-right p-2.5 font-medium">Σ R</th>
                           </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="motion-rows">
                           {tagStats.mistakes.map((r) => (
                             <tr key={r.key} className="border-b border-ds-line hover:bg-ds-s3">
                               <td className="p-2.5 font-medium text-foreground truncate max-w-[160px]" title={r.key}>{r.key}</td>

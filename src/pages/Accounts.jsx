@@ -289,7 +289,7 @@ export default function Accounts() {
             <p className="text-muted-foreground mb-6 text-sm">Zmień filtr na „Pokaż wszystkie” lub aktywuj konto przełącznikiem.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+          <div className="motion-stagger grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
             {visibleAccounts.map((account) => (
               <AccountCard
                 key={account.id}
@@ -415,7 +415,7 @@ function AccountCard({ account, accounts, trades, user, queryClient, onEdit, onD
   };
 
   return (
-    <Card className={`transition-colors duration-200 ${getAccountTypeColor()} ${isAccountActive ? '' : 'opacity-75'}`} style={{ borderLeftColor: accentColor }}>
+    <Card className={`motion-lift transition-colors duration-200 ${getAccountTypeColor()} ${isAccountActive ? '' : 'opacity-75'}`} style={{ borderLeftColor: accentColor }}>
       <CardHeader className="pb-4">
         <div className="flex flex-col gap-3">
           <div className="order-2 min-w-0">

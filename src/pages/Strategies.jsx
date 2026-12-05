@@ -212,7 +212,7 @@ export default function Strategies() {
                   })}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="motion-rows">
                 {comparisonRows.map((row) => {
                   const list = tradesOf(row.id);
                   return (

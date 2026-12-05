@@ -1,5 +1,7 @@
 // Małe elementy wizualne strony "Dzień": buźki nastroju, pierścień, krzywa dnia, medale.
-import { useId } from "react";
+import { useEffect, useId } from "react";
+import { animate, motion, useMotionValue, useTransform } from "framer-motion";
+import { CountUp, MOTION_EASE, MOTION_TIMING, useMotionScale } from "@/components/motion/dayMotion";
 import { MOODS, fmtMoney } from "@/lib/dayFlow";
 
 export function MoodFace({ level, color }) {
@@ -16,10 +18,11 @@ export function MoodFace({ level, color }) {
 
 const toneColor = (score) => (score >= 80 ? "var(--win)" : score >= 50 ? "var(--warn)" : "var(--loss)");
 
-export function ScoreRing({ score, size = 76, stroke = 7, fontSize = 16, label }) {
+export function ScoreRing({ score, size = 76, stroke = 7, fontSize = 16, label, animated = false }) {
   const r = size / 2 - stroke / 2 - 1;
   const c = 2 * Math.PI * r;
   const value = score == null ? 0 : Math.max(0, Math.min(100, score));
+  if (animated) return <AnimatedScoreRing score={score} value={value} size={size} stroke={stroke} fontSize={fontSize} label={label} r={r} c={c} />;
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Dyscyplina ${score == null ? "brak" : score + "%"}`}>
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" strokeWidth={stroke} />
@@ -45,6 +48,43 @@ export function ScoreRing({ score, size = 76, stroke = 7, fontSize = 16, label }
 }
 
 export { toneColor };
+
+/** Ten sam pierścień, ale łuk dorasta od 0 do wyniku (~0.9 s), a liczba odlicza. Wygląd końcowy identyczny. */
+function AnimatedScoreRing({ score, value, size, stroke, fontSize, label, r, c }) {
+  const scale = useMotionScale();
+  const len = useMotionValue(scale > 0 ? 0 : (c * value) / 100);
+  const dash = useTransform(len, (v) => `${v} ${c}`);
+  useEffect(() => {
+    const target = (c * value) / 100;
+    if (scale <= 0) {
+      len.set(target);
+      return undefined;
+    }
+    const controls = animate(len, target, { duration: MOTION_TIMING.ring * scale, ease: MOTION_EASE });
+    return () => controls.stop();
+  }, [value, c, scale, len]);
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Dyscyplina ${score == null ? "brak" : score + "%"}`}>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" strokeWidth={stroke} />
+      {score != null && (
+        <motion.circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={toneColor(value)}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          style={{ strokeDasharray: dash }}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      )}
+      <text x={size / 2} y={size / 2 + fontSize / 3} textAnchor="middle" fill="var(--fg)" fontFamily="JetBrains Mono,monospace" fontSize={fontSize}>
+        {label ?? (score == null ? "—" : <CountUp as="tspan" value={score} format={(v) => `${Math.round(v)}%`} />)}
+      </text>
+    </svg>
+  );
+}
 
 /** Krzywa dnia (SVG). points: [{ label, value }] zaczynające się od 0. */
 export function DayCurve({ points, width = 640, height = 190, small = false, colors }) {
@@ -86,8 +126,8 @@ export function DayCurve({ points, width = 640, height = 190, small = false, col
         </g>
       ))}
       {small && <line x1={pl} x2={width - pr} y1={Y(0)} y2={Y(0)} stroke={mute} strokeOpacity=".35" strokeDasharray="3 3" />}
-      <path d={`${line} L${X(pts.length - 1)},${Y(0)} L${X(0)},${Y(0)} Z`} fill={`url(#${gid})`} />
-      <path d={line} fill="none" stroke={lc} strokeWidth={small ? 1.8 : 2.2} strokeLinejoin="round" />
+      <path className="dzc-area" d={`${line} L${X(pts.length - 1)},${Y(0)} L${X(0)},${Y(0)} Z`} fill={`url(#${gid})`} />
+      <path className="dzc-line" pathLength={1} d={line} fill="none" stroke={lc} strokeWidth={small ? 1.8 : 2.2} strokeLinejoin="round" />
       {pts.map((p, i) => (
         <g key={i}>
           <circle

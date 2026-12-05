@@ -244,7 +244,7 @@ export default function Mt5TimeFixTool({ userId, language = "pl" }) {
                     <th className="p-2">Δ</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="motion-rows">
                   {plan.toFix.map((row) => {
                     const before = clockCell(row.before);
                     const after = clockCell(row.after);

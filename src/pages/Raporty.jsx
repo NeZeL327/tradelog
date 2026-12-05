@@ -668,7 +668,7 @@ export default function Raporty() {
                   <th className="text-right font-semibold px-4 py-2.5">{t("actions") || "Akcje"}</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="motion-rows">
                 {filtered.map((report) => {
                   const pf = profitFactorFromTrades(
                     tradesInPeriod(trades, report.period_start, report.period_end)

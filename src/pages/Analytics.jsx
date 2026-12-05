@@ -2251,7 +2251,7 @@ export default function Analytics() {
                             <th className="text-right py-2 px-2">{t('total')}</th>
                           </tr>
                         </thead>
-                        <tbody>
+                        <tbody className="motion-rows">
                           {timeSlotData.map((s) => (
                             <tr key={s.slotStart} className="border-b border-ds-line">
                               <td className="py-1.5 px-2 font-medium text-foreground">{s.slot}</td>
@@ -2763,7 +2763,7 @@ export default function Analytics() {
                           <th className="text-right py-2 px-3 font-medium">{t('total')}</th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="motion-rows">
                         {confluenceByFreq.map((row) => (
                           <tr key={row.tag} className="border-b border-ds-line">
                             <td className="py-2 px-3 font-medium truncate max-w-[160px]" title={row.tag}>{row.tag}</td>
@@ -2894,7 +2894,7 @@ export default function Analytics() {
                           <th className="text-right py-2 px-3 font-medium">{t('total')}</th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="motion-rows">
                         {mistakeByFreq.map((row) => (
                           <tr key={row.tag} className="border-b border-ds-line">
                             <td className="py-2 px-3 font-medium truncate max-w-[160px]" title={row.tag}>{row.tag}</td>
@@ -2951,7 +2951,7 @@ export default function Analytics() {
                       <th className="py-2 text-right font-medium">{t('netPL')}</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="motion-rows">
                     {[
                       { key: 'clean', label: t('anGroupClean'), row: discipline.clean },
                       { key: 'violated', label: t('anGroupViolated'), row: discipline.violated },
@@ -2981,7 +2981,7 @@ export default function Analytics() {
                           <th className="py-2 text-right font-medium">{t('anSimStreak')}</th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="motion-rows">
                         {['p50', 'p90', 'p99'].map((q) => (
                           <tr key={q} className="border-b border-ds-line last:border-0">
                             <td className="py-2 text-ds-text">{t(`anSim_${q}`)}</td>

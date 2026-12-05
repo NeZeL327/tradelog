@@ -408,7 +408,7 @@ function GoalCard({ goal, progress, percentage, completed, onEdit, onDelete }) {
             </div>
             <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-2.5">
               <div
-                className="h-2.5 rounded-full transition-all duration-500"
+                className="h-2.5 rounded-full transition-all duration-500 motion-bar-grow"
                 style={{ 
                   width: `${percentage}%`,
                   backgroundColor: goal.color
